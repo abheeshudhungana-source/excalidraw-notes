@@ -1,0 +1,7 @@
+node_modules/
+dist/
+video/
+shots/
+profile/
+*.log
+dist-demo/
