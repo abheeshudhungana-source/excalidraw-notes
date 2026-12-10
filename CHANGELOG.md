@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.0.5 (Dec 10, 2026)
+
+- **Voice agent.** New **🤖 Agent (voice commands)** mode: hold to talk (or type) a command like "turn the table on this page into an x-y graph". Claude reads the current page (text, tables and an optional screenshot), plans notes and charts, and shows the plan; nothing is added until you click **Add to board**. It can also hand image requests to Firefly.
+- The agent reads a site only after you allow it (Chrome asks once per site), and only when you give a command.
+- **x-y charts.** Chart notes can now be line or scatter charts, from pasted tables or from the agent, and stay editable.
+- Bar charts now use a numeric first column (like years) as labels instead of values.
+- Backend: new `POST /agent` endpoint, 50 commands a day by default, 11 new tests against a fake Claude (26 in all). Extension: 26 chart and agent tests.
+- Not yet tested against the real Claude API.
+
 ## v0.0.4 (Dec 10, 2026)
 
 - **Chart notes.** New **Chart (from a table)** note type: paste a table copied from a page (or type one) and it becomes a bar chart on the board, linked to the page. Understands tabs, commas and semicolons, thousands separators, decimal commas, percentages and negative numbers (drawn below a zero line).

@@ -1,5 +1,5 @@
-// Excalidraw Notes: Firefly backend (v2 "Illustrate" intent).
-// Holds the Firefly credentials so they never ship inside the extension.
+// Excalidraw Notes backend: the Claude voice agent (/agent) and Firefly images (/illustrate).
+// Holds the Anthropic and Firefly credentials so they never ship inside the extension.
 // No dependencies: needs Node 18 or newer (built-in fetch).
 //
 //   FIREFLY_SERVICES_CLIENT_ID=... FIREFLY_SERVICES_CLIENT_SECRET=... node server.mjs
@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { buildUserContent, buildRequest, parseReply, AGENT_MODEL_DEFAULT } from "./agent.mjs";
 
 // ---------- config ----------
 const here = dirname(fileURLToPath(import.meta.url));
@@ -25,6 +26,10 @@ const IMS_URL = process.env.IMS_URL || "https://ims-na1.adobelogin.com/ims/token
 const FIREFLY_BASE = process.env.FIREFLY_BASE || "https://firefly-api.adobe.io";
 const SCOPE = "openid,AdobeID,session,additional_info,read_organizations,firefly_api,ff_apis";
 const MAX_PROMPT = 1024;
+const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || "";
+const ANTHROPIC_BASE = process.env.ANTHROPIC_BASE || "https://api.anthropic.com";
+const AGENT_MODEL = process.env.ANTHROPIC_MODEL || AGENT_MODEL_DEFAULT;
+const AGENT_DAILY_LIMIT = Number(process.env.AGENT_DAILY_LIMIT || 50);
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const JOB_TTL_MS = 60 * 60 * 1000;
 
@@ -49,11 +54,11 @@ function send(res, status, body, headers = {}) {
   res.end(JSON.stringify(body));
 }
 
-async function readJson(req) {
+async function readJson(req, limit = 16 * 1024) {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 16 * 1024) throw new ApiError(413, "Request is too large.");
+    if (raw.length > limit) throw new ApiError(413, "Request is too large.");
   }
   if (!raw) return {};
   try { return JSON.parse(raw); } catch { throw new ApiError(400, "Request body must be JSON."); }
@@ -71,9 +76,16 @@ function corsHeaders(req) {
     : {};
 }
 
-// ---------- daily cap ----------
+// ---------- daily caps ----------
 let usage = { day: today(), count: 0 };
+let agentUsage = { day: today(), count: 0 };
 function today() { return new Date().toISOString().slice(0, 10); }
+function checkAgentCap() {
+  if (agentUsage.day !== today()) agentUsage = { day: today(), count: 0 };
+  if (agentUsage.count >= AGENT_DAILY_LIMIT) {
+    throw new ApiError(429, `Daily agent limit reached (${AGENT_DAILY_LIMIT} commands). Raise AGENT_DAILY_LIMIT if you need more.`);
+  }
+}
 function checkCap() {
   if (usage.day !== today()) usage = { day: today(), count: 0 };
   if (usage.count >= DAILY_LIMIT) {
@@ -232,6 +244,38 @@ async function cancelJob(id) {
   return publicJob(id, job);
 }
 
+
+// ---------- Claude agent ----------
+async function runAgent(body) {
+  if (!ANTHROPIC_API_KEY) throw new ApiError(500, "The agent isn't set up. Add ANTHROPIC_API_KEY to backend/.env and restart the backend.");
+  const built = buildUserContent(body);
+  if (built.error) throw new ApiError(400, built.error);
+  checkAgentCap();
+  let r;
+  try {
+    r = await fetch(`${ANTHROPIC_BASE}/v1/messages`, {
+      method: "POST",
+      headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify(buildRequest(built.content, AGENT_MODEL)),
+    });
+  } catch (e) {
+    throw new ApiError(502, "Couldn't reach Claude.", { cause: e.message });
+  }
+  agentUsage.count += 1; // the request reached Claude, so it may have been billed
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const detail = String(data?.error?.message || "").slice(0, 300);
+    log("agent failed", r.status, data?.error?.type || "", detail);
+    if (r.status === 401 || r.status === 403) throw new ApiError(502, "Anthropic rejected the API key. Check ANTHROPIC_API_KEY.");
+    if (r.status === 429 || r.status === 529) throw new ApiError(503, "Claude is busy right now. Try again in a moment.", { retryAfter: r.headers.get("retry-after") || "5" });
+    if (r.status === 400 && /credit|billing/i.test(detail)) throw new ApiError(502, "Your Anthropic account is out of credit.");
+    throw new ApiError(502, "Claude couldn't handle that request." + (r.status === 400 && detail ? ` (${detail})` : ""));
+  }
+  const result = parseReply(data);
+  log("agent", built.command.slice(0, 80), "->", result.actions.map((a) => a.type).join(",") || "no actions", built.hasScreenshot ? "(with screenshot)" : "");
+  return { ...result, usedScreenshot: built.hasScreenshot };
+}
+
 // ---------- routes ----------
 const server = http.createServer(async (req, res) => {
   const headers = corsHeaders(req);
@@ -240,7 +284,14 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "GET" && pathname === "/health") {
       if (usage.day !== today()) usage = { day: today(), count: 0 };
-      return send(res, 200, { ok: true, configured: Boolean(CLIENT_ID && CLIENT_SECRET), usedToday: usage.count, dailyLimit: DAILY_LIMIT }, headers);
+      if (agentUsage.day !== today()) agentUsage = { day: today(), count: 0 };
+      return send(res, 200, {
+        ok: true, configured: Boolean(CLIENT_ID && CLIENT_SECRET), usedToday: usage.count, dailyLimit: DAILY_LIMIT,
+        agentConfigured: Boolean(ANTHROPIC_API_KEY), agentModel: AGENT_MODEL, agentUsedToday: agentUsage.count, agentDailyLimit: AGENT_DAILY_LIMIT,
+      }, headers);
+    }
+    if (req.method === "POST" && pathname === "/agent") {
+      return send(res, 200, await runAgent(await readJson(req, 8 * 1024 * 1024)), headers);
     }
     if (req.method === "POST" && pathname === "/illustrate") {
       return send(res, 202, await startJob(await readJson(req)), headers);
@@ -263,5 +314,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   log(`Excalidraw Notes backend on http://${HOST}:${PORT}`);
   if (!CLIENT_ID || !CLIENT_SECRET) log("WARNING: Firefly credentials are not set; /illustrate will return an error.");
+  log(ANTHROPIC_API_KEY ? `Agent: Claude (${AGENT_MODEL}), ${AGENT_DAILY_LIMIT} commands a day` : "WARNING: ANTHROPIC_API_KEY is not set; /agent will return an error.");
   log(`Daily limit: ${DAILY_LIMIT} generations`);
 });

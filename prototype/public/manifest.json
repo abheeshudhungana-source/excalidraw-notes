@@ -1,7 +1,8 @@
-{ "manifest_version": 3, "name": "Excalidraw Notes (spike)", "version": "0.0.4",
+{ "manifest_version": 3, "name": "Excalidraw Notes (spike)", "version": "0.0.5",
   "description": "Unofficial. Take notes beside any web page on an Excalidraw board.",
   "permissions": ["sidePanel", "storage", "tabs", "activeTab", "scripting", "offscreen"],
   "host_permissions": ["http://127.0.0.1:8787/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": { "service_worker": "background.js" },
   "side_panel": { "default_path": "sidepanel.html" },
   "action": { "default_title": "Excalidraw Notes" } }

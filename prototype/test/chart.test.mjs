@@ -93,4 +93,58 @@ test("long labels are shortened", () => {
   assert.equal(labels.length, 12);
 });
 
+test("x-y: two numeric columns with a header become x and y with axis names", () => {
+  const r = parseTable("Year\tPrice\n2020\t10\n2021\t12.5\n2023\t9", "Prices", "line");
+  assert.deepEqual(r.data, { title: "Prices", labels: ["2020", "2021", "2023"], values: [10, 12.5, 9], kind: "line", xs: [2020, 2021, 2023], xLabel: "Year", yLabel: "Price" });
+});
+
+test("x-y: one numeric column uses the first column as categories", () => {
+  const r = parseTable("Jan\t3\nFeb\t5\nMar\t4", "", "line");
+  assert.deepEqual(r.data, { title: "", labels: ["Jan", "Feb", "Mar"], values: [3, 5, 4], kind: "line" });
+});
+
+test("x-y: needs 2 points and caps at the limit", () => {
+  assert.match(parseTable("1\t2", "", "scatter").error, /at least 2/);
+  const big = Array.from({ length: 201 }, (_, i) => `${i}\t${i * 2}`).join("\n");
+  assert.match(parseTable(big, "", "scatter").error, /200 points/);
+});
+
+test("x-y: edit text round-trips, including axis names", () => {
+  const d = parseTable("Year\tPrice\n2020\t10\n2021\t12.5", "P", "scatter").data;
+  assert.deepEqual(parseTable(toTableText(d), "P", "scatter").data, d);
+});
+
+test("line chart layout: axes, one line through the points, dots, ticks", () => {
+  const d = { title: "T", labels: ["1", "2", "3"], values: [1, 3, 2], kind: "line", xs: [1, 2, 3], xLabel: "x", yLabel: "y" };
+  const els = chartSkeletons(d, 0, 0);
+  const lines = els.filter((e) => e.type === "line");
+  assert.equal(lines.length, 2); // axes + data line
+  const data = lines[1];
+  assert.equal(data.points.length, 3);
+  assert.equal(els.filter((e) => e.type === "ellipse").length, 3);
+  // Higher y value is drawn higher up (smaller canvas y)
+  const ys = data.points.map(([, py]) => data.y + py);
+  assert.ok(ys[1] < ys[0] && ys[1] < ys[2]);
+  for (const e of els) for (const k of ["x", "y", "width", "height"]) if (k in e) assert.ok(Number.isFinite(e[k]), k);
+});
+
+test("scatter chart: dots only, sorted by x, all inside the plot", () => {
+  const d = { title: "", labels: ["5", "1", "3"], values: [10, 20, 15], kind: "scatter", xs: [5, 1, 3] };
+  const els = chartSkeletons(d, 100, 100);
+  assert.equal(els.filter((e) => e.type === "line").length, 1); // axes only
+  const dots = els.filter((e) => e.type === "ellipse");
+  assert.equal(dots.length, 3);
+  for (const dot of dots) { assert.ok(dot.x >= 100 && dot.x <= 100 + CHART.width); assert.ok(dot.y >= 100 && dot.y <= 100 + CHART.plotHeight + 40); }
+});
+
+test("old bar charts without a kind still draw as bars", () => {
+  const els = chartSkeletons({ title: "", labels: ["a"], values: [1] }, 0, 0);
+  assert.equal(els.filter((e) => e.type === "rectangle").length, 1);
+});
+
+test("bar: a numeric first column (years) is used as labels, not values", () => {
+  const r = parseTable("2020\t10\n2021\t12\n2022\t9");
+  assert.deepEqual(r.data, { title: "", labels: ["2020", "2021", "2022"], values: [10, 12, 9] });
+});
+
 console.log(`\n${passed} tests passed`);

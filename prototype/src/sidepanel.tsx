@@ -2,12 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Excalidraw, convertToExcalidrawElements, CaptureUpdateAction } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
-import { parseTable, chartSkeletons, toTableText, type ChartData } from "./chart";
+import { parseTable, chartSkeletons, toTableText, type ChartData, type ChartKind } from "./chart";
+import { readPage, toTableTextFromPoints, type AgentAction, type PageSnapshot } from "./agent";
 (window as any).EXCALIDRAW_ASSET_PATH = "/";
 
 const chromeApi: any = (globalThis as any).chrome;
 const SELF = chromeApi?.runtime?.getURL ? chromeApi.runtime.getURL("") : "chrome-extension://";
-type Intent = "note" | "sticky" | "heading" | "quote" | "illustrate" | "chart";
+type Intent = "note" | "sticky" | "heading" | "quote" | "illustrate" | "chart" | "agent";
 // Local Firefly backend (backend/server.mjs). It holds the Firefly secret; the extension never sees it.
 const BACKEND = "http://127.0.0.1:8787";
 type Page = { url: string; title: string; tabId?: number };
@@ -47,9 +48,10 @@ function useActivePage(): Page | null {
 }
 
 // ---- Hold-to-talk: checks the mic first, then runs speech recognition, reporting every error ----
-function useHoldToTalk(onText: (t: string) => void) {
+function useHoldToTalk(onText: (t: string) => void, onDone?: (finalText: string) => void) {
   const [status, setStatus] = useState("Mic not tested yet");
   const rec = useRef<any>(null);
+  const latest = useRef("");
   const start = async () => {
     try {
       const s = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -70,11 +72,17 @@ function useHoldToTalk(onText: (t: string) => void) {
     r.onresult = (ev: any) => {
       let text = "";
       for (let i = 0; i < ev.results.length; i++) text += ev.results[i][0].transcript;
+      latest.current = text.trim();
       onText(text.trim());
     };
     r.onerror = (ev: any) => { log("speech error:", ev.error, ev.message || ""); setStatus(`Speech error: ${ev.error}${ev.message ? " (" + ev.message + ")" : ""}`); };
-    r.onend = () => { log("speech: ended"); setStatus((s) => (s.startsWith("Speech error") ? s : "Mic works. Check the text, then click Add.")); };
+    r.onend = () => {
+      log("speech: ended");
+      setStatus((s) => (s.startsWith("Speech error") ? s : "Mic works. Check the text, then click Add."));
+      if (latest.current && onDone) onDone(latest.current);
+    };
     rec.current = r;
+    latest.current = "";
     try { r.start(); } catch (e: any) { log("speech start threw:", e.message); setStatus("Speech start failed: " + e.message); }
   };
   const stop = () => { try { rec.current?.stop(); } catch {} };
@@ -168,11 +176,21 @@ function App() {
   const [intent, setIntent] = useState<Intent>("note");
   const [text, setText] = useState("");
   const cursor = useRef({ x: 40, y: 40, colX: 40 });
-  const talk = useHoldToTalk((t) => setText(t));
+  const intentRef = useRef<Intent>("note");
+  intentRef.current = intent;
+  // In agent mode, letting go of the talk button sends the command straight to the agent.
+  const askAgentRef = useRef<(cmd: string) => void>(() => {});
+  const talk = useHoldToTalk((t) => setText(t), (t) => { if (intentRef.current === "agent") askAgentRef.current(t); });
   const ill = useIllustrate();
   const [usePage, setUsePage] = useState(false);
   const [table, setTable] = useState("");
   const [chartMsg, setChartMsg] = useState("");
+  const [chartKind, setChartKind] = useState<ChartKind>("bar");
+  // Agent state: what it's doing, and the plan waiting for approval
+  const [agentStatus, setAgentStatus] = useState("");
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [plan, setPlan] = useState<{ summary: string; actions: AgentAction[]; command: string } | null>(null);
+  const [withShot, setWithShot] = useState(true);
   // The chart the user has selected on the board, if any, and its edit box.
   const [selChart, setSelChart] = useState<{ id: string; data: ChartData } | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -231,18 +249,19 @@ function App() {
       customData: { intent: "chart", chartId: id, chart: data, source, createdAt },
     })) as any[];
 
-  const addChart = (title: string, tableText: string) => {
-    const a = api.current; if (!a) return;
-    const parsed = parseTable(tableText, title);
-    if (!parsed.ok) { setChartMsg(parsed.error); return; }
+  const addChart = (title: string, tableText: string, kind: ChartKind = "bar"): string | null => {
+    const a = api.current; if (!a) return "The board isn't ready yet.";
+    const parsed = parseTable(tableText, title, kind);
+    if (!parsed.ok) { setChartMsg(parsed.error); return parsed.error; }
     const source = page ? { url: page.url, title: page.title } : { url: "", title: "(unknown page)" };
     const c = cursor.current;
     const els = chartElements(parsed.data, c.x, c.y, "chart-" + crypto.randomUUID(), source, Date.now());
     c.y = Math.max(...els.map((e: any) => e.y + e.height)) + GAP;
     a.updateScene({ elements: [...a.getSceneElements(), ...els], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
-    setChartMsg(`Chart added with ${parsed.data.values.length} bars. Select it on the board to edit its data.`);
+    setChartMsg(`Chart added with ${parsed.data.values.length} ${kind === "bar" ? "bars" : "points"}. Select it on the board to edit its data.`);
     setTable("");
-    log("chart added", parsed.data.values.length, "bars →", source.url);
+    log("chart added", kind, parsed.data.values.length, "→", source.url);
+    return null;
   };
 
   // Excalidraw calls this on every change, so only react when the selected chart changes.
@@ -261,7 +280,7 @@ function App() {
   // Replaces the chart's shapes with new ones at the same spot: one undo step.
   const redrawChart = () => {
     const a = api.current; if (!a || !selChart) return;
-    const parsed = parseTable(editTable, editTitle);
+    const parsed = parseTable(editTable, editTitle, selChart.data.kind || "bar");
     if (!parsed.ok) { setEditMsg(parsed.error); return; }
     const all = a.getSceneElements();
     const old = all.filter((e: any) => e.customData?.chartId === selChart.id);
@@ -278,6 +297,62 @@ function App() {
     setEditMsg("Chart redrawn. Undo (Cmd+Z) brings the old one back.");
     log("chart redrawn", selChart.id);
   };
+
+  // ---- Voice agent (Claude, through the local backend) ----
+  // Reads the current page only when you give a command, asks Claude for a plan, and shows it for approval.
+  const askAgent = async (command: string) => {
+    const cmd = command.trim();
+    if (!cmd || agentBusy) return;
+    if (!page?.tabId) { setAgentStatus("Open a web page first."); return; }
+    setAgentBusy(true); setPlan(null);
+    try {
+      setAgentStatus("Reading this page…");
+      const snap: PageSnapshot = await readPage(chromeApi, page.tabId, page.url, withShot);
+      setAgentStatus(snap.screenshot ? "Thinking (with a screenshot)…" : "Thinking…");
+      const out = await backendJson("/agent", { method: "POST", body: JSON.stringify({ command: cmd, page: snap.page, screenshot: snap.screenshot }) });
+      const note = snap.note ? ` ${snap.note}` : "";
+      if (!out.actions?.length) { setAgentStatus(out.summary + note); return; }
+      setPlan({ summary: out.summary, actions: out.actions, command: cmd });
+      setAgentStatus("Check the plan, then click Add to board." + note);
+    } catch (e: any) {
+      log("agent error:", e.message);
+      setAgentStatus(e.message);
+    } finally {
+      setAgentBusy(false);
+    }
+  };
+  askAgentRef.current = askAgent;
+
+  // Runs an approved plan. Notes and charts are added straight away; Illustrate opens the Firefly picker.
+  const runPlan = () => {
+    if (!plan) return;
+    const problems: string[] = [];
+    let illustrate: string | null = null;
+    for (const a of plan.actions) {
+      if (a.type === "note") addNote(a.text, a.intent);
+      else if (a.type === "chart") {
+        const err = addChart(a.title, toTableTextFromPoints(a), a.kind);
+        if (err) problems.push(`Chart "${a.title || a.kind}": ${err}`);
+      } else if (a.type === "illustrate") illustrate = a.prompt;
+    }
+    setPlan(null);
+    setAgentStatus(problems.length ? problems.join(" ") : "Added to the board. Cmd+Z undoes each item.");
+    if (illustrate) { setIntent("illustrate"); setText(illustrate); ill.generate(illustrate); }
+  };
+
+  // Asks Chrome, once per site, to let the extension read the current page. Must run from a click.
+  const allowThisSite = async (): Promise<boolean> => {
+    if (!page?.url || !/^https?:/.test(page.url)) return false;
+    const origins = [new URL(page.url).origin + "/*"];
+    try {
+      if (await chromeApi.permissions.contains({ origins })) return true;
+      return await chromeApi.permissions.request({ origins });
+    } catch { return false; }
+  };
+  const describe = (a: AgentAction) =>
+    a.type === "note" ? `${a.intent[0].toUpperCase() + a.intent.slice(1)}: ${a.text}`
+    : a.type === "chart" ? `${a.kind === "bar" ? "Bar" : a.kind === "line" ? "Line" : "Scatter"} chart${a.title ? ` "${a.title}"` : ""}: ${a.points.length} ${a.kind === "bar" ? "bars" : "points"}${a.xLabel || a.yLabel ? ` (${a.xLabel || "x"} vs ${a.yLabel || "y"})` : ""}`
+    : `Firefly image: ${a.prompt}`;
   const buildPrompt = (t: string) => (usePage && page?.title ? `${t}, for notes about "${page.title}"` : t);
   (window as any).__notes = { addNote, api: () => api.current, page: () => page, speech: "webkitSpeechRecognition" in window || "SpeechRecognition" in window };
 
@@ -289,21 +364,41 @@ function App() {
     </div>
     <div style={{ display: "flex", gap: 6, padding: 6 }}>
       <select data-testid="intent" value={intent} onChange={(e) => setIntent(e.target.value as Intent)}>
-        <option value="note">Note</option><option value="sticky">Sticky</option><option value="heading">Heading</option><option value="quote">Quote</option><option value="chart">Chart (from a table)</option><option value="illustrate">Illustrate (Firefly)</option></select>
-      <input data-testid="text" style={{ flex: 1 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={intent === "illustrate" ? "Describe the image" : intent === "chart" ? "Chart title (optional)" : "Say or type a note"} />
-      {intent === "chart"
-        ? <button data-testid="add-chart" onClick={() => { addChart(text, table); setText(""); }}>Add chart</button>
+        <option value="note">Note</option><option value="sticky">Sticky</option><option value="heading">Heading</option><option value="quote">Quote</option><option value="agent">🤖 Agent (voice commands)</option><option value="chart">Chart (from a table)</option><option value="illustrate">Illustrate (Firefly)</option></select>
+      <input data-testid="text" style={{ flex: 1 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={intent === "agent" ? "e.g. graph the table as price vs year" : intent === "illustrate" ? "Describe the image" : intent === "chart" ? "Chart title (optional)" : "Say or type a note"} />
+      {intent === "agent"
+        ? <button data-testid="ask" disabled={agentBusy} onClick={async () => { if (await allowThisSite()) askAgent(text); else setAgentStatus("Allow Excalidraw Notes to read this site (Chrome asks once per site), then try again."); }}>Ask</button>
+        : intent === "chart"
+        ? <button data-testid="add-chart" onClick={() => { addChart(text, table, chartKind); setText(""); }}>Add chart</button>
         : intent === "illustrate"
         ? <button data-testid="generate" disabled={ill.busy} onClick={() => ill.generate(buildPrompt(text))}>Generate</button>
-        : <button data-testid="add" onClick={() => { addNote(text, intent as Exclude<Intent, "illustrate" | "chart">); setText(""); }}>Add</button>}
+        : <button data-testid="add" onClick={() => { addNote(text, intent as Exclude<Intent, "illustrate" | "chart" | "agent">); setText(""); }}>Add</button>}
     </div>
     <div style={{ display: "flex", gap: 6, padding: "0 6px 6px", alignItems: "center" }}>
       <button data-testid="talk" style={{ padding: "4px 10px" }}
-        onPointerDown={(e) => { e.preventDefault(); talk.start(); }} onPointerUp={talk.stop} onPointerLeave={talk.stop}>🎤 Hold to talk</button>
+        onPointerDown={async (e) => {
+          e.preventDefault();
+          if (intent === "agent" && !(await allowThisSite())) { setAgentStatus("Allow Excalidraw Notes to read this site (Chrome asks once per site), then hold to talk again."); return; }
+          talk.start();
+        }} onPointerUp={talk.stop} onPointerLeave={talk.stop}>🎤 Hold to talk</button>
       <span data-testid="mic-status" style={{ flex: 1, color: "#555" }}>{talk.status}</span>
       <button onClick={openPermission} title="Grant microphone access once">Mic permission</button>
     </div>
+    {intent === "agent" && (<div data-testid="agent" style={{ padding: "0 6px 6px" }}>
+      <label style={{ color: "#555" }}><input type="checkbox" checked={withShot} onChange={(e) => setWithShot(e.target.checked)} /> Include a screenshot of the visible page</label>
+      <div data-testid="agent-status" style={{ color: "#555", marginTop: 4 }}>{agentStatus || "Hold to talk and say a command, or type one and click Ask. The agent reads this page only when you ask, and shows its plan before adding anything."}</div>
+      {plan && (<div data-testid="agent-plan" style={{ marginTop: 6, padding: 6, border: "1px solid #b2f2bb", background: "#ebfbee" }}>
+        <div style={{ marginBottom: 4 }}>{plan.summary}</div>
+        <ul style={{ margin: "0 0 6px 18px", padding: 0 }}>{plan.actions.map((a, i) => <li key={i}>{describe(a)}</li>)}</ul>
+        <div style={{ display: "flex", gap: 6 }}>
+          <button data-testid="agent-approve" onClick={runPlan}>Add to board</button>
+          <button onClick={() => { setPlan(null); setAgentStatus("Cancelled. Nothing was added."); }}>Cancel</button>
+        </div>
+      </div>)}
+    </div>)}
     {intent === "chart" && (<div data-testid="chart" style={{ padding: "0 6px 6px" }}>
+      <select data-testid="chart-kind" value={chartKind} onChange={(e) => setChartKind(e.target.value as ChartKind)} style={{ marginBottom: 4 }}>
+        <option value="bar">Bar chart</option><option value="line">Line chart (x-y)</option><option value="scatter">Scatter plot (x-y)</option></select>
       <textarea data-testid="chart-table" value={table} onChange={(e) => setTable(e.target.value)} rows={5} style={{ width: "100%", boxSizing: "border-box", font: "12px ui-monospace, monospace" }}
         placeholder={"Paste a table copied from the page, or type one:\nJan\t120\nFeb\t95\nMar\t140"} />
       <div data-testid="chart-status" style={{ color: "#555" }}>{chartMsg || "One row per line: label, then a number. Tabs, commas or semicolons work."}</div>
