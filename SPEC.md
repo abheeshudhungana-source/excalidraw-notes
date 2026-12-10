@@ -48,7 +48,7 @@ Drawing shapes from voice, multi-user sync, Firefox/Safari, cloud accounts.
 
 ## v2: Firefly image agent (design, not built)
 
-Status: design only. Owner: Abheeshu Dhungana. Adobe Firefly Services API credentials are available.
+Status: build order steps 1 and 2 built (backend in `backend/`, Illustrate intent in the side panel). The backend passes its tests against a fake Firefly; it has not yet run against the real Firefly API. Owner: Abheeshu Dhungana. Adobe Firefly Services API credentials are available.
 
 ### What it does
 A fifth intent, **Illustrate**. You say or type what you want ("a simple diagram of a water filter", "an icon for this section"), the agent sends a prompt to Adobe Firefly, and the generated image lands on the board as one note: a single image element, linked to the page it came from, placed by the same placement rule and undone in one step.

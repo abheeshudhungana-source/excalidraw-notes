@@ -27,6 +27,20 @@ Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpack
 
 More details on the prototype and its test scripts: [prototype/README.md](prototype/README.md).
 
+## Illustrate with Adobe Firefly (experimental)
+
+Pick **Illustrate (Firefly)** in the note-type menu, describe an image and click **Generate**. Firefly makes 4 options; click one to place it on the board as a single image, linked to the page. Nothing is placed until you pick, and Cancel discards the results.
+
+This needs the local backend, which holds your Firefly credentials so they never go inside the extension:
+
+```bash
+cd backend
+cp .env.example .env   # then fill in your Client ID and Client Secret
+node server.mjs
+```
+
+Every generation is a paid Firefly operation, and the backend stops after 20 a day by default. See [backend/README.md](backend/README.md) for details, and [SPEC.md](SPEC.md) for the design.
+
 ## Roadmap
 
 1. ~~Mic access from the side panel~~ (works).

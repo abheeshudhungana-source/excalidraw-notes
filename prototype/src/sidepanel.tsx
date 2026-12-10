@@ -6,7 +6,9 @@ import "@excalidraw/excalidraw/index.css";
 
 const chromeApi: any = (globalThis as any).chrome;
 const SELF = chromeApi?.runtime?.getURL ? chromeApi.runtime.getURL("") : "chrome-extension://";
-type Intent = "note" | "sticky" | "heading" | "quote";
+type Intent = "note" | "sticky" | "heading" | "quote" | "illustrate";
+// Local Firefly backend (backend/server.mjs). It holds the Firefly secret; the extension never sees it.
+const BACKEND = "http://127.0.0.1:8787";
 type Page = { url: string; title: string; tabId?: number };
 const GAP = 24;
 const log = (...a: any[]) => console.log("[xnotes]", ...a);
@@ -78,6 +80,87 @@ function useHoldToTalk(onText: (t: string) => void) {
   return { status, start, stop };
 }
 
+
+// ---- Illustrate: asks the local backend for Firefly images, then lets the user pick one ----
+type ImageChoice = { index: number; dataURL: string; mimeType: string; width: number; height: number };
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function backendJson(path: string, init?: RequestInit) {
+  let r: Response;
+  try {
+    r = await fetch(BACKEND + path, { ...init, headers: { "Content-Type": "application/json" } });
+  } catch {
+    throw new Error("Can't reach the Firefly backend. Start it with: cd backend && node server.mjs");
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Backend error ${r.status}`);
+  return data;
+}
+async function loadPick(index: number, path: string): Promise<ImageChoice> {
+  const r = await fetch(BACKEND + path);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Couldn't load an image.");
+  const blob = await r.blob();
+  const dataURL: string = await new Promise((res, rej) => {
+    const fr = new FileReader(); fr.onload = () => res(fr.result as string); fr.onerror = () => rej(fr.error); fr.readAsDataURL(blob);
+  });
+  const size: { w: number; h: number } = await new Promise((res, rej) => {
+    const img = new Image(); img.onload = () => res({ w: img.naturalWidth, h: img.naturalHeight }); img.onerror = () => rej(new Error("Bad image")); img.src = dataURL;
+  });
+  return { index, dataURL, mimeType: blob.type || "image/jpeg", width: size.w, height: size.h };
+}
+function useIllustrate() {
+  const [status, setStatus] = useState("");
+  const [picks, setPicks] = useState<ImageChoice[]>([]);
+  const [busy, setBusy] = useState(false);
+  const job = useRef<{ id: string; prompt: string } | null>(null);
+  const cancelled = useRef(false);
+  const run = useRef(0); // ignore results from a job that was cancelled or replaced
+
+  const generate = async (prompt: string) => {
+    if (!prompt.trim() || busy) return;
+    setBusy(true); setPicks([]); cancelled.current = false;
+    const myRun = ++run.current;
+    const stale = () => cancelled.current || run.current !== myRun;
+    try {
+      setStatus("Sending to Firefly…");
+      const { id } = await backendJson("/illustrate", { method: "POST", body: JSON.stringify({ prompt, numVariations: 4 }) });
+      job.current = { id, prompt };
+      setStatus("Generating… this takes a few seconds");
+      let s: any = null;
+      for (let i = 0; i < 90; i++) { // about 2 minutes at most
+        if (stale()) return;
+        await sleep(1500);
+        s = await backendJson(`/illustrate/${id}`);
+        if (s.status !== "running") break;
+      }
+      if (stale()) return;
+      if (!s || s.status === "running") throw new Error("Firefly is taking too long. Try again.");
+      if (s.status !== "succeeded") throw new Error(s.error || "Firefly couldn't make this image.");
+      setStatus("Loading results…");
+      const loaded = await Promise.all(s.images.map((im: any) => loadPick(im.index, im.url)));
+      if (stale()) return;
+      setPicks(loaded);
+      setStatus("Click an image to place it, or Cancel.");
+    } catch (e: any) {
+      if (stale()) return;
+      log("illustrate error:", e.message);
+      setStatus(e.message);
+      job.current = null;
+    } finally {
+      if (run.current === myRun) setBusy(false);
+    }
+  };
+  const cancel = async () => {
+    cancelled.current = true;
+    run.current++;
+    const id = job.current?.id;
+    setPicks([]); setBusy(false); setStatus("Cancelled. Nothing was placed.");
+    job.current = null;
+    if (id) backendJson(`/illustrate/${id}/cancel`, { method: "POST", body: "{}" }).catch(() => {});
+  };
+  const done = () => { setPicks([]); setStatus("Placed on the board."); job.current = null; };
+  return { status, picks, busy, generate, cancel, done, job };
+}
+
 function App() {
   const api = useRef<any>(null);
   const page = useActivePage();
@@ -85,6 +168,8 @@ function App() {
   const [text, setText] = useState("");
   const cursor = useRef({ x: 40, y: 40, colX: 40 });
   const talk = useHoldToTalk((t) => setText(t));
+  const ill = useIllustrate();
+  const [usePage, setUsePage] = useState(false);
 
   const addNote = (t: string, it: Intent) => {
     const a = api.current; if (!a || !t.trim()) return;
@@ -109,6 +194,26 @@ function App() {
     log("note added", it, "→", source.url);
     return els.map((e: any) => e.id);
   };
+
+  // One generated image becomes one note: a single image element, linked to the page, one undo step.
+  const placeImage = (p: ImageChoice) => {
+    const a = api.current; if (!a || !ill.job.current) return;
+    const source = page ?? { url: "", title: "(unknown page)" };
+    const c = cursor.current;
+    const scale = Math.min(1, 300 / p.width);
+    const fileId = "ff-" + crypto.randomUUID();
+    a.addFiles([{ id: fileId, dataURL: p.dataURL, mimeType: p.mimeType, created: Date.now() }]);
+    const [el] = convertToExcalidrawElements([{
+      type: "image", fileId, x: c.x, y: c.y, width: Math.round(p.width * scale), height: Math.round(p.height * scale),
+      link: source.url || null,
+      customData: { intent: "illustrate", prompt: ill.job.current.prompt, backendJobId: ill.job.current.id, source: { url: source.url, title: source.title }, createdAt: Date.now() },
+    } as any]).map((e: any) => ({ ...e, status: "saved" })) as any[]; // the file is already added
+    c.y = el.y + el.height + GAP;
+    a.updateScene({ elements: [...a.getSceneElements(), el], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    log("image placed →", source.url);
+    ill.done();
+  };
+  const buildPrompt = (t: string) => (usePage && page?.title ? `${t}, for notes about "${page.title}"` : t);
   (window as any).__notes = { addNote, api: () => api.current, page: () => page, speech: "webkitSpeechRecognition" in window || "SpeechRecognition" in window };
 
   const openPermission = () => chromeApi?.tabs?.create({ url: chromeApi.runtime.getURL("permission.html") });
@@ -119,9 +224,11 @@ function App() {
     </div>
     <div style={{ display: "flex", gap: 6, padding: 6 }}>
       <select data-testid="intent" value={intent} onChange={(e) => setIntent(e.target.value as Intent)}>
-        <option value="note">Note</option><option value="sticky">Sticky</option><option value="heading">Heading</option><option value="quote">Quote</option></select>
-      <input data-testid="text" style={{ flex: 1 }} value={text} onChange={(e) => setText(e.target.value)} placeholder="Say or type a note" />
-      <button data-testid="add" onClick={() => { addNote(text, intent); setText(""); }}>Add</button>
+        <option value="note">Note</option><option value="sticky">Sticky</option><option value="heading">Heading</option><option value="quote">Quote</option><option value="illustrate">Illustrate (Firefly)</option></select>
+      <input data-testid="text" style={{ flex: 1 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={intent === "illustrate" ? "Describe the image" : "Say or type a note"} />
+      {intent === "illustrate"
+        ? <button data-testid="generate" disabled={ill.busy} onClick={() => ill.generate(buildPrompt(text))}>Generate</button>
+        : <button data-testid="add" onClick={() => { addNote(text, intent as Exclude<Intent, "illustrate">); setText(""); }}>Add</button>}
     </div>
     <div style={{ display: "flex", gap: 6, padding: "0 6px 6px", alignItems: "center" }}>
       <button data-testid="talk" style={{ padding: "4px 10px" }}
@@ -129,6 +236,17 @@ function App() {
       <span data-testid="mic-status" style={{ flex: 1, color: "#555" }}>{talk.status}</span>
       <button onClick={openPermission} title="Grant microphone access once">Mic permission</button>
     </div>
+    {intent === "illustrate" && (<div data-testid="illustrate" style={{ padding: "0 6px 6px" }}>
+      <label style={{ color: "#555" }}><input type="checkbox" checked={usePage} onChange={(e) => setUsePage(e.target.checked)} /> Include this page's title in the prompt (sent to Adobe)</label>
+      <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
+        <span data-testid="illustrate-status" style={{ flex: 1, color: "#555" }}>{ill.status || "Images are generated by Adobe Firefly. Each one uses a paid Firefly credit."}</span>
+        {(ill.busy || ill.picks.length > 0) && <button onClick={ill.cancel}>Cancel</button>}
+      </div>
+      {ill.picks.length > 0 && (<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginTop: 6 }}>
+        {ill.picks.map((p) => (<button key={p.index} data-testid={"pick-" + p.index} onClick={() => placeImage(p)} style={{ padding: 0, border: "1px solid #ccc", background: "white", cursor: "pointer" }}>
+          <img src={p.dataURL} alt={"Option " + (p.index + 1)} style={{ width: "100%", display: "block" }} /></button>))}
+      </div>)}
+    </div>)}
     <div style={{ flex: 1 }}><Excalidraw excalidrawAPI={(a) => (api.current = a)} /></div>
   </div>);
 }
