@@ -46,7 +46,19 @@ Placement rule: each note goes 24 px below the previous one; a Heading starts a 
 ## Out of scope for v1
 Drawing shapes from voice, multi-user sync, Firefox/Safari, cloud accounts.
 
-## v2: Firefly image agent (design, not built)
+## v0.0.4: Chart notes (built)
+
+A **Chart** intent. The user pastes a table (copied from the page, or typed) and gets a bar chart on the board.
+
+- Parsing: rows split on new lines; cells on tabs, then semicolons, then commas (quotes respected). The first column is the label; the first column made of numbers is the value. A header row is detected and its value-column name becomes the default title. Up to 24 bars.
+- Numbers: `1,234`, `1.234,5`, `1,5`, `45%`, `$40`, `(30)` and the Unicode minus are understood. Rows without a number are skipped, never drawn as zero.
+- Drawing: plain rectangles, text and one zero line, via `convertToExcalidrawElements`. Negative values go below the zero line in a second color.
+- One chart is one group (`groupIds`), and every element carries `customData = { intent: "chart", chartId, chart: { title, labels, values }, source, createdAt }` plus the page link.
+- Editing: when a chart is selected, the side panel shows its data. Redraw replaces the group's elements at the same top-left corner in one `updateScene`, so one Undo restores the old chart.
+- Not yet: reading a table straight from the page (needs a content script and broader host permissions), line or pie charts, keeping manual recolors after a redraw.
+- Credit: the "chart remembers its data" idea comes from Ishmam Haque's editable charts work on Excalidraw (issue #12977, PR #12978). That work changes Excalidraw itself; this version only uses the public npm package.
+
+## v2: Firefly image agent
 
 Status: build order steps 1 and 2 built (backend in `backend/`, Illustrate intent in the side panel). The backend passes its tests against a fake Firefly; it has not yet run against the real Firefly API. Owner: Abheeshu Dhungana. Adobe Firefly Services API credentials are available.
 

@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Excalidraw, convertToExcalidrawElements, CaptureUpdateAction } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
+import { parseTable, chartSkeletons, toTableText, type ChartData } from "./chart";
 (window as any).EXCALIDRAW_ASSET_PATH = "/";
 
 const chromeApi: any = (globalThis as any).chrome;
 const SELF = chromeApi?.runtime?.getURL ? chromeApi.runtime.getURL("") : "chrome-extension://";
-type Intent = "note" | "sticky" | "heading" | "quote" | "illustrate";
+type Intent = "note" | "sticky" | "heading" | "quote" | "illustrate" | "chart";
 // Local Firefly backend (backend/server.mjs). It holds the Firefly secret; the extension never sees it.
 const BACKEND = "http://127.0.0.1:8787";
 type Page = { url: string; title: string; tabId?: number };
@@ -170,6 +171,14 @@ function App() {
   const talk = useHoldToTalk((t) => setText(t));
   const ill = useIllustrate();
   const [usePage, setUsePage] = useState(false);
+  const [table, setTable] = useState("");
+  const [chartMsg, setChartMsg] = useState("");
+  // The chart the user has selected on the board, if any, and its edit box.
+  const [selChart, setSelChart] = useState<{ id: string; data: ChartData } | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editTable, setEditTable] = useState("");
+  const [editMsg, setEditMsg] = useState("");
+  const lastSel = useRef<string | null>(null);
 
   const addNote = (t: string, it: Intent) => {
     const a = api.current; if (!a || !t.trim()) return;
@@ -213,6 +222,62 @@ function App() {
     log("image placed →", source.url);
     ill.done();
   };
+
+  // A chart note is a group of plain shapes (bars, values, labels) that remembers its data,
+  // so it can be edited and redrawn in place. Idea credit: Ishmam Haque's editable charts.
+  const chartElements = (data: ChartData, x: number, y: number, id: string, source: { url: string; title: string }, createdAt: number) =>
+    convertToExcalidrawElements(chartSkeletons(data, x, y)).map((e: any) => ({
+      ...e, groupIds: [id], link: source.url || null,
+      customData: { intent: "chart", chartId: id, chart: data, source, createdAt },
+    })) as any[];
+
+  const addChart = (title: string, tableText: string) => {
+    const a = api.current; if (!a) return;
+    const parsed = parseTable(tableText, title);
+    if (!parsed.ok) { setChartMsg(parsed.error); return; }
+    const source = page ? { url: page.url, title: page.title } : { url: "", title: "(unknown page)" };
+    const c = cursor.current;
+    const els = chartElements(parsed.data, c.x, c.y, "chart-" + crypto.randomUUID(), source, Date.now());
+    c.y = Math.max(...els.map((e: any) => e.y + e.height)) + GAP;
+    a.updateScene({ elements: [...a.getSceneElements(), ...els], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
+    setChartMsg(`Chart added with ${parsed.data.values.length} bars. Select it on the board to edit its data.`);
+    setTable("");
+    log("chart added", parsed.data.values.length, "bars →", source.url);
+  };
+
+  // Excalidraw calls this on every change, so only react when the selected chart changes.
+  const onBoardChange = (elements: readonly any[], appState: any) => {
+    const ids = Object.keys(appState?.selectedElementIds || {});
+    const hit = ids.length ? elements.find((e: any) => ids.includes(e.id) && !e.isDeleted && e.customData?.intent === "chart") : null;
+    const id: string | null = hit ? hit.customData.chartId : null;
+    if (id === lastSel.current) return;
+    lastSel.current = id;
+    if (!hit) { setSelChart(null); setEditMsg(""); return; }
+    const data: ChartData = hit.customData.chart;
+    setSelChart({ id: id!, data });
+    setEditTitle(data.title); setEditTable(toTableText(data)); setEditMsg("");
+  };
+
+  // Replaces the chart's shapes with new ones at the same spot: one undo step.
+  const redrawChart = () => {
+    const a = api.current; if (!a || !selChart) return;
+    const parsed = parseTable(editTable, editTitle);
+    if (!parsed.ok) { setEditMsg(parsed.error); return; }
+    const all = a.getSceneElements();
+    const old = all.filter((e: any) => e.customData?.chartId === selChart.id);
+    if (!old.length) { setEditMsg("That chart is no longer on the board."); return; }
+    const x = Math.min(...old.map((e: any) => e.x)), y = Math.min(...old.map((e: any) => e.y));
+    const { source, createdAt } = old[0].customData;
+    const fresh = chartElements(parsed.data, x, y, selChart.id, source, createdAt);
+    a.updateScene({
+      elements: [...all.filter((e: any) => e.customData?.chartId !== selChart.id), ...fresh],
+      appState: { selectedElementIds: Object.fromEntries(fresh.map((e: any) => [e.id, true])) },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    setSelChart({ id: selChart.id, data: parsed.data });
+    setEditMsg("Chart redrawn. Undo (Cmd+Z) brings the old one back.");
+    log("chart redrawn", selChart.id);
+  };
   const buildPrompt = (t: string) => (usePage && page?.title ? `${t}, for notes about "${page.title}"` : t);
   (window as any).__notes = { addNote, api: () => api.current, page: () => page, speech: "webkitSpeechRecognition" in window || "SpeechRecognition" in window };
 
@@ -224,11 +289,13 @@ function App() {
     </div>
     <div style={{ display: "flex", gap: 6, padding: 6 }}>
       <select data-testid="intent" value={intent} onChange={(e) => setIntent(e.target.value as Intent)}>
-        <option value="note">Note</option><option value="sticky">Sticky</option><option value="heading">Heading</option><option value="quote">Quote</option><option value="illustrate">Illustrate (Firefly)</option></select>
-      <input data-testid="text" style={{ flex: 1 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={intent === "illustrate" ? "Describe the image" : "Say or type a note"} />
-      {intent === "illustrate"
+        <option value="note">Note</option><option value="sticky">Sticky</option><option value="heading">Heading</option><option value="quote">Quote</option><option value="chart">Chart (from a table)</option><option value="illustrate">Illustrate (Firefly)</option></select>
+      <input data-testid="text" style={{ flex: 1 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={intent === "illustrate" ? "Describe the image" : intent === "chart" ? "Chart title (optional)" : "Say or type a note"} />
+      {intent === "chart"
+        ? <button data-testid="add-chart" onClick={() => { addChart(text, table); setText(""); }}>Add chart</button>
+        : intent === "illustrate"
         ? <button data-testid="generate" disabled={ill.busy} onClick={() => ill.generate(buildPrompt(text))}>Generate</button>
-        : <button data-testid="add" onClick={() => { addNote(text, intent as Exclude<Intent, "illustrate">); setText(""); }}>Add</button>}
+        : <button data-testid="add" onClick={() => { addNote(text, intent as Exclude<Intent, "illustrate" | "chart">); setText(""); }}>Add</button>}
     </div>
     <div style={{ display: "flex", gap: 6, padding: "0 6px 6px", alignItems: "center" }}>
       <button data-testid="talk" style={{ padding: "4px 10px" }}
@@ -236,6 +303,20 @@ function App() {
       <span data-testid="mic-status" style={{ flex: 1, color: "#555" }}>{talk.status}</span>
       <button onClick={openPermission} title="Grant microphone access once">Mic permission</button>
     </div>
+    {intent === "chart" && (<div data-testid="chart" style={{ padding: "0 6px 6px" }}>
+      <textarea data-testid="chart-table" value={table} onChange={(e) => setTable(e.target.value)} rows={5} style={{ width: "100%", boxSizing: "border-box", font: "12px ui-monospace, monospace" }}
+        placeholder={"Paste a table copied from the page, or type one:\nJan\t120\nFeb\t95\nMar\t140"} />
+      <div data-testid="chart-status" style={{ color: "#555" }}>{chartMsg || "One row per line: label, then a number. Tabs, commas or semicolons work."}</div>
+    </div>)}
+    {selChart && (<div data-testid="chart-edit" style={{ padding: 6, margin: "0 6px 6px", border: "1px solid #a5d8ff", background: "#e7f5ff" }}>
+      <b>Edit chart data</b>
+      <input data-testid="chart-edit-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Title" style={{ width: "100%", boxSizing: "border-box", margin: "4px 0" }} />
+      <textarea data-testid="chart-edit-table" value={editTable} onChange={(e) => setEditTable(e.target.value)} rows={5} style={{ width: "100%", boxSizing: "border-box", font: "12px ui-monospace, monospace" }} />
+      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        <button data-testid="chart-redraw" onClick={redrawChart}>Redraw chart</button>
+        <span style={{ flex: 1, color: "#555" }}>{editMsg}</span>
+      </div>
+    </div>)}
     {intent === "illustrate" && (<div data-testid="illustrate" style={{ padding: "0 6px 6px" }}>
       <label style={{ color: "#555" }}><input type="checkbox" checked={usePage} onChange={(e) => setUsePage(e.target.checked)} /> Include this page's title in the prompt (sent to Adobe)</label>
       <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
@@ -247,7 +328,7 @@ function App() {
           <img src={p.dataURL} alt={"Option " + (p.index + 1)} style={{ width: "100%", display: "block" }} /></button>))}
       </div>)}
     </div>)}
-    <div style={{ flex: 1 }}><Excalidraw excalidrawAPI={(a) => (api.current = a)} /></div>
+    <div style={{ flex: 1 }}><Excalidraw excalidrawAPI={(a: any) => (api.current = a)} onChange={onBoardChange} /></div>
   </div>);
 }
 createRoot(document.getElementById("root")!).render(<App />);

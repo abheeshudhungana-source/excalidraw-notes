@@ -4,7 +4,7 @@ Take notes beside any web page, on an Excalidraw board, by speaking instead of t
 
 Excalidraw Notes is a Chrome extension that opens an [Excalidraw](https://github.com/excalidraw/excalidraw) whiteboard in the browser's side panel. Each page gets its own board, and every note links back to the page it came from.
 
-> **Status: early prototype.** The side panel, typed notes, voice notes and links to the current page work. Real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
+> **Version 0.0.4, early prototype.** The side panel, typed notes, voice notes, links to the current page and chart notes work. Illustrate with Adobe Firefly is built but not yet tested against the real Firefly API. Real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
 
 ## What works today
 
@@ -12,6 +12,8 @@ Excalidraw Notes is a Chrome extension that opens an [Excalidraw](https://github
 - The board follows the tab you're on, and every note links to that page (URL and title stored on the note).
 - Hold-to-talk voice notes in the side panel (Chrome speech recognition; mic granted once). Tested in real Chrome on Dec 9, 2026.
 - Four note types: **note**, **sticky** (to-do), **heading**, **quote**. Each is placed below the last one and undoes in one step.
+- **Chart notes:** paste a table from a page and it becomes a bar chart on the board. Select the chart to edit its data and redraw it in place.
+- **Illustrate (Firefly):** describe an image, pick one of 4 Firefly results and place it on the board (needs the local backend; see below).
 - A demo page with hold-to-talk (Web Speech API), highlight-to-quote, a Draw toggle and Markdown export.
 
 ## Try it
@@ -26,6 +28,16 @@ cp -R node_modules/@excalidraw/excalidraw/dist/prod/fonts dist/fonts
 Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose `prototype/dist`. Pin **Excalidraw Notes** and click it on any page.
 
 More details on the prototype and its test scripts: [prototype/README.md](prototype/README.md).
+
+## Chart notes
+
+Pick **Chart (from a table)** in the note-type menu. Copy a table from the page you're reading (or type one: one row per line, a label then a number) into the box, add an optional title, and click **Add chart**. Tabs, commas and semicolons all work, as do formats like `1,234.5`, `1.234,5`, `45%` and `(30)`. Negative numbers are drawn below a zero line.
+
+The chart is one group on the board, linked to the page, and it keeps its data. Select it and an **Edit chart data** box appears: change the numbers or title and click **Redraw chart**. It redraws in the same spot as one undo step.
+
+Chart notes are drawn with Excalidraw's public API, so Excalidraw itself isn't modified. The idea of charts that remember their data comes from [Ishmam Haque](https://github.com/IshmamHaque1112)'s editable charts work on Excalidraw (issue #12977).
+
+Run the chart tests with `cd prototype && npm test`.
 
 ## Illustrate with Adobe Firefly (experimental)
 
