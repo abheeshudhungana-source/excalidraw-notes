@@ -1,4 +1,4 @@
-{ "manifest_version": 3, "name": "Excalidraw Notes (spike)", "version": "0.0.2",
+{ "manifest_version": 3, "name": "Excalidraw Notes (spike)", "version": "0.0.3",
   "description": "Unofficial. Take notes beside any web page on an Excalidraw board.",
   "permissions": ["sidePanel", "storage", "tabs", "activeTab", "scripting", "offscreen"],
   "background": { "service_worker": "background.js" },
