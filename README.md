@@ -4,13 +4,13 @@ Take notes beside any web page, on an Excalidraw board, by speaking instead of t
 
 Excalidraw Notes is a Chrome extension that opens an [Excalidraw](https://github.com/excalidraw/excalidraw) whiteboard in the browser's side panel. Each page gets its own board, and every note links back to the page it came from.
 
-> **Version 0.0.5, early prototype.** The side panel, typed notes, voice notes, links to the current page and chart notes work. The voice agent (Claude) and Illustrate (Adobe Firefly) are built but not yet tested against the real services. Real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
+> **Version 0.0.5, in active development.** The side panel, typed notes, voice notes, links to the current page and chart notes work and have been tested in real Chrome, including by a teammate. The voice agent (Claude) and Illustrate (Adobe Firefly) are built but not yet tested against the real services. Real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
 
 ## What works today
 
 - Excalidraw (`@excalidraw/excalidraw` 0.18.1) running inside a Chrome MV3 side panel, offline, with no console errors.
 - The board follows the tab you're on, and every note links to that page (URL and title stored on the note).
-- Hold-to-talk voice notes in the side panel (Chrome speech recognition; mic granted once). Tested in real Chrome on Dec 9, 2026.
+- Hold-to-talk voice notes in the side panel (Chrome speech recognition; mic granted once). Tested in real Chrome on Dec 9, 2026; the mic permission survives a Chrome restart.
 - Four note types: **note**, **sticky** (to-do), **heading**, **quote**. Each is placed below the last one and undoes in one step.
 - **Voice agent:** say a command like "turn the table on this page into a price vs year graph". The agent (Claude) reads the page, proposes notes and charts, and adds them when you approve.
 - **Chart notes:** paste a table from a page and it becomes a bar, line or scatter chart on the board. Select the chart to edit its data and redraw it in place.
@@ -22,11 +22,12 @@ Excalidraw Notes is a Chrome extension that opens an [Excalidraw](https://github
 ```bash
 cd prototype
 npm install
-npx vite build
-cp -R node_modules/@excalidraw/excalidraw/dist/prod/fonts dist/fonts
+npm run build   # builds and copies Excalidraw's fonts into dist/
 ```
 
 Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose `prototype/dist`. Pin **Excalidraw Notes** and click it on any page.
+
+While you're developing, an unpacked install reloads itself after each `npm run build`, so you don't need to click reload in Chrome.
 
 More details on the prototype and its test scripts: [prototype/README.md](prototype/README.md).
 
@@ -72,12 +73,27 @@ node server.mjs
 
 Agent commands (Claude) and Firefly images both cost money; the backend stops after 50 agent commands and 20 images a day by default. See [backend/README.md](backend/README.md) for details, and [SPEC.md](SPEC.md) for the design.
 
+## Testing so far
+
+| What | How | Result |
+|---|---|---|
+| Excalidraw in the side panel | Real Chrome, Dec 7 and 9 | Works, 0 console errors |
+| Notes link to the current page | Automated test + real Chrome | Works, follows tab switches and navigation |
+| Voice notes (mic in the side panel) | Real Chrome, Dec 9, then again after a Chrome restart | Works, permission persists |
+| Hands-on test by a teammate | Dec 10 | Confirmed it works |
+| Chart notes and agent planning | `cd prototype && npm test` (26 tests) | Pass |
+| Backend (Firefly + agent) | `cd backend && node test.mjs` (26 tests, fake services) | Pass |
+| Voice agent and Illustrate against the real Claude and Firefly APIs | Not yet | Next |
+
 ## Roadmap
 
-1. ~~Mic access from the side panel~~ (works).
-2. ~~Links to the current page~~ (works, via the tabs permission). Next: highlighted text for quotes (activeTab + scripting).
-3. Hold-to-talk with a transcript preview before a note is placed.
-4. One saved board per page (IndexedDB), and a smaller build (drop the CJK font).
+Done: mic in the side panel, links to the current page, chart notes, voice agent and Illustrate (built, tested against fake services).
+
+Next:
+1. Test the voice agent and Illustrate against the real Claude and Firefly APIs.
+2. Save one board per page (IndexedDB), so notes survive closing the panel.
+3. Quotes from highlighted text on the page (activeTab + scripting).
+4. Smaller build (drop the CJK font) and fix Excalidraw's toolbar covering the first note in a narrow panel.
 5. Export to PNG, `.excalidraw` and Markdown.
 
 ## Credits

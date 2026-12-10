@@ -1,5 +1,11 @@
 # Changelog
 
+## Testing (Dec 10, 2026)
+
+- Voice notes work in real Chrome, and the mic permission survives a Chrome restart.
+- A teammate tested the extension hands-on and confirmed it works.
+- All 26 extension tests and 26 backend tests pass. The voice agent and Illustrate are still untested against the real Claude and Firefly APIs.
+
 ## v0.0.5 (Dec 10, 2026)
 
 - **Voice agent.** New **🤖 Agent (voice commands)** mode: hold to talk (or type) a command like "turn the table on this page into an x-y graph". Claude reads the current page (text, tables and an optional screenshot), plans notes and charts, and shows the plan; nothing is added until you click **Add to board**. It can also hand image requests to Firefly.
