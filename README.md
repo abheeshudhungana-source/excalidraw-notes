@@ -4,11 +4,13 @@ Take notes beside any web page, on an Excalidraw board, by speaking instead of t
 
 Excalidraw Notes is a Chrome extension that opens an [Excalidraw](https://github.com/excalidraw/excalidraw) whiteboard in the browser's side panel. Each page gets its own board, and every note links back to the page it came from.
 
-> **Status: early prototype.** The side panel and typed notes work. Voice, real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
+> **Status: early prototype.** The side panel, typed notes, voice notes and links to the current page work. Real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
 
 ## What works today
 
 - Excalidraw (`@excalidraw/excalidraw` 0.18.1) running inside a Chrome MV3 side panel, offline, with no console errors.
+- The board follows the tab you're on, and every note links to that page (URL and title stored on the note).
+- Hold-to-talk voice notes in the side panel (Chrome speech recognition; mic granted once). Tested in real Chrome on Dec 9, 2026.
 - Four note types: **note**, **sticky** (to-do), **heading**, **quote**. Each is placed below the last one and undoes in one step.
 - A demo page with hold-to-talk (Web Speech API), highlight-to-quote, a Draw toggle and Markdown export.
 
@@ -27,8 +29,8 @@ More details on the prototype and its test scripts: [prototype/README.md](protot
 
 ## Roadmap
 
-1. Test microphone access from the side panel (granted once on an extension page).
-2. Content script for the real page: URL, title, highlighted text, correct source links.
+1. ~~Mic access from the side panel~~ (works).
+2. ~~Links to the current page~~ (works, via the tabs permission). Next: highlighted text for quotes (activeTab + scripting).
 3. Hold-to-talk with a transcript preview before a note is placed.
 4. One saved board per page (IndexedDB), and a smaller build (drop the CJK font).
 5. Export to PNG, `.excalidraw` and Markdown.

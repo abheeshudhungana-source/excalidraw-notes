@@ -19,4 +19,4 @@ Restored on Dec 9, 2026 from the session log, after macOS cleared the original t
 
 ## Known gaps (from the Dec 7 review)
 
-Real side-panel mic grant not tested yet. The full build is 21 MB, 12 MB of it the CJK font. The toolbar covers notes in a narrow panel. Long headings overflow.
+Mic in the real side panel: works (Dec 9). The full build is 21 MB, 12 MB of it the CJK font. The toolbar covers notes in a narrow panel. Long headings overflow.
