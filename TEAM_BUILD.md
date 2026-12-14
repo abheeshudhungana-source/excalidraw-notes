@@ -74,4 +74,6 @@ To go back to the published Excalidraw, run `npm run build` and reload.
 | #8750 | Draw two frames with a shape in each, select both frames, Align top. Both frames line up and their shapes move with them | Yes |
 | #13036 | Test-only change | No: nothing to see in the app |
 
+**Known difference:** newer Excalidraw renamed the prop that hands the board to the app (`excalidrawAPI` became `onExcalidrawAPI`, upstream PR #10870, March 2026). Before v0.0.6's fix (Dec 14), notes did nothing in the team build because of this. The extension now passes both, so it works with either version.
+
 Note anything that works on excalidraw.com but not in the side panel: that's an extension problem (narrow panel, permissions), not a problem with the PR.

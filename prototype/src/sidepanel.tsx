@@ -423,7 +423,12 @@ function App() {
           <img src={p.dataURL} alt={"Option " + (p.index + 1)} style={{ width: "100%", display: "block" }} /></button>))}
       </div>)}
     </div>)}
-    <div style={{ flex: 1 }}><Excalidraw excalidrawAPI={(a: any) => (api.current = a)} onChange={onBoardChange} /></div>
+    <div style={{ flex: 1 }}><Excalidraw
+      // Excalidraw 0.18 (npm) passes the board's API to excalidrawAPI; newer Excalidraw (the team build,
+      // from upstream master) renamed it onExcalidrawAPI. Passing both works with either version.
+      excalidrawAPI={(a: any) => (api.current = a)}
+      {...({ onExcalidrawAPI: (a: any) => { if (a) api.current = a; } } as any)}
+      onChange={onBoardChange} /></div>
   </div>);
 }
 createRoot(document.getElementById("root")!).render(<App />);
