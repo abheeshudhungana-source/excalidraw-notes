@@ -4,7 +4,7 @@ Take notes beside any web page, on an Excalidraw board, by speaking instead of t
 
 Excalidraw Notes is a Chrome extension that opens an [Excalidraw](https://github.com/excalidraw/excalidraw) whiteboard in the browser's side panel. Each page gets its own board, and every note links back to the page it came from.
 
-> **Version 0.0.5, in active development.** The side panel, typed notes, voice notes, links to the current page and chart notes work and have been tested in real Chrome, including by a teammate. The voice agent (Claude) and Illustrate (Adobe Firefly) are built but not yet tested against the real services. Real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
+> **Version 0.0.6, in active development.** New: a [team build](TEAM_BUILD.md) for testing our team's Excalidraw PRs inside the extension. The side panel, typed notes, voice notes, links to the current page and chart notes work and have been tested in real Chrome, including by a teammate. The voice agent (Claude) and Illustrate (Adobe Firefly) are built but not yet tested against the real services. Real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
 
 ## What works today
 
