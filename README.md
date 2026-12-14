@@ -4,7 +4,7 @@ Take notes beside any web page, on an Excalidraw board, by speaking instead of t
 
 Excalidraw Notes is a Chrome extension that opens an [Excalidraw](https://github.com/excalidraw/excalidraw) whiteboard in the browser's side panel. Each page gets its own board, and every note links back to the page it came from.
 
-> **Version 0.0.6, in active development.** New: a [team build](TEAM_BUILD.md) for testing our team's Excalidraw PRs inside the extension. The side panel, typed notes, voice notes, links to the current page and chart notes work and have been tested in real Chrome, including by a teammate. The voice agent (Claude) and Illustrate (Adobe Firefly) are built but not yet tested against the real services. Real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
+> **Version 0.0.7, in active development.** The voice agent now runs on Claude only; Adobe Firefly was removed. Also see the [team build](TEAM_BUILD.md) for testing our team's Excalidraw PRs inside the extension. The side panel, typed notes, voice notes, links to the current page and chart notes work and have been tested in real Chrome, including by a teammate. The voice agent (Claude) is built but not yet tested against the real Claude API. Real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
 
 ## What works today
 
@@ -14,7 +14,6 @@ Excalidraw Notes is a Chrome extension that opens an [Excalidraw](https://github
 - Four note types: **note**, **sticky** (to-do), **heading**, **quote**. Each is placed below the last one and undoes in one step.
 - **Voice agent:** say a command like "turn the table on this page into a price vs year graph". The agent (Claude) reads the page, proposes notes and charts, and adds them when you approve.
 - **Chart notes:** paste a table from a page and it becomes a bar, line or scatter chart on the board. Select the chart to edit its data and redraw it in place.
-- **Illustrate (Firefly):** describe an image, pick one of 4 Firefly results and place it on the board (needs the local backend; see below).
 - A demo page with hold-to-talk (Web Speech API), highlight-to-quote, a Draw toggle and Markdown export.
 
 ## Try it
@@ -38,7 +37,6 @@ Pick **🤖 Agent (voice commands)** in the note-type menu. Hold **🎤 Hold to 
 - "Read the data in the spreadsheet on this page and turn it into an x-y graph."
 - "Make a bar chart of the population column."
 - "Add a heading for this article, and a sticky to check the sources."
-- "Illustrate how this water filter works." (hands off to Firefly)
 
 What happens:
 1. The first time on a site, Chrome asks whether Excalidraw Notes may read it. The agent can only read sites you allow, and only when you give a command.
@@ -57,21 +55,17 @@ Chart notes are drawn with Excalidraw's public API, so Excalidraw itself isn't m
 
 Run the chart and agent tests with `cd prototype && npm test` (Node 22.18 or newer).
 
-## Illustrate with Adobe Firefly (experimental)
-
-Pick **Illustrate (Firefly)** in the note-type menu, describe an image and click **Generate**. Firefly makes 4 options; click one to place it on the board as a single image, linked to the page. Nothing is placed until you pick, and Cancel discards the results.
-
 ## The local backend
 
-The voice agent and Illustrate both need the local backend, which holds your Anthropic key and Firefly credentials so they never go inside the extension:
+The voice agent needs the local backend, which holds your Anthropic API key so it never goes inside the extension:
 
 ```bash
 cd backend
-cp .env.example .env   # then add your Anthropic API key and/or Firefly credentials
+cp .env.example .env   # then add your Anthropic API key
 node server.mjs
 ```
 
-Agent commands (Claude) and Firefly images both cost money; the backend stops after 50 agent commands and 20 images a day by default. See [backend/README.md](backend/README.md) for details, and [SPEC.md](SPEC.md) for the design.
+Agent commands are billed by Anthropic; the backend stops after 50 a day by default. In agent mode the panel shows whether Claude is connected. See [backend/README.md](backend/README.md) for details, and [SPEC.md](SPEC.md) for the design.
 
 ## Testing so far
 
@@ -82,15 +76,15 @@ Agent commands (Claude) and Firefly images both cost money; the backend stops af
 | Voice notes (mic in the side panel) | Real Chrome, Dec 9, then again after a Chrome restart | Works, permission persists |
 | Hands-on test by a teammate | Dec 10 | Confirmed it works |
 | Chart notes and agent planning | `cd prototype && npm test` (26 tests) | Pass |
-| Backend (Firefly + agent) | `cd backend && node test.mjs` (26 tests, fake services) | Pass |
-| Voice agent and Illustrate against the real Claude and Firefly APIs | Not yet | Next |
+| Backend (Claude agent) | `cd backend && node test.mjs` (15 tests, fake Claude) | Pass |
+| Voice agent against the real Claude API | Not yet | Next |
 
 ## Roadmap
 
-Done: mic in the side panel, links to the current page, chart notes, voice agent and Illustrate (built, tested against fake services).
+Done: mic in the side panel, links to the current page, chart notes, voice agent (built, tested against a fake Claude).
 
 Next:
-1. Test the voice agent and Illustrate against the real Claude and Firefly APIs.
+1. Test the voice agent against the real Claude API.
 2. Save one board per page (IndexedDB), so notes survive closing the panel.
 3. Quotes from highlighted text on the page (activeTab + scripting).
 4. Smaller build (drop the CJK font) and fix Excalidraw's toolbar covering the first note in a narrow panel.

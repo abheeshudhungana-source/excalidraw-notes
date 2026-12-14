@@ -2,8 +2,7 @@
 
 export type AgentAction =
   | { type: "note"; intent: "note" | "sticky" | "heading" | "quote"; text: string }
-  | { type: "chart"; kind: "bar" | "line" | "scatter"; title: string; xLabel: string; yLabel: string; points: { x: number | string; y: number }[] }
-  | { type: "illustrate"; prompt: string };
+  | { type: "chart"; kind: "bar" | "line" | "scatter"; title: string; xLabel: string; yLabel: string; points: { x: number | string; y: number }[] };
 
 export type PageSnapshot = {
   page: { url: string; title: string; text: string; tables: { caption: string; rows: string[][] }[] };

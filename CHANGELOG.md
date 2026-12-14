@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.0.7 (Dec 14, 2026)
+
+- **Firefly removed.** The voice agent runs on Claude only. The Illustrate note type, the Firefly image picker, the agent's `illustrate` tool and the backend's `/illustrate` routes and Firefly credentials are gone. Asked for a picture, the agent now says it can't make images and offers a note or chart.
+- Agent mode shows which brain is connected ("Brain: Claude (claude-sonnet-5-5)") or what's missing, and backend errors name the agent instead of Firefly.
+- Backend tests: 15, against a fake Claude.
+
 ## v0.0.6 (Dec 14, 2026)
 
 - **Team build.** `npm run build:team` builds the extension against a locally built Excalidraw instead of the npm package, so the team's open Excalidraw PRs can be tested inside the side panel. See [TEAM_BUILD.md](TEAM_BUILD.md).
