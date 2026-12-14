@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.0.6 (Dec 14, 2026)
+
+- **Team build.** `npm run build:team` builds the extension against a locally built Excalidraw instead of the npm package, so the team's open Excalidraw PRs can be tested inside the side panel. See [TEAM_BUILD.md](TEAM_BUILD.md).
+- The team branch, `team-integration` on abheeshudhungana-source/excalidraw, merges 11 PRs from Ishmam and Huma onto Excalidraw's latest `master`. 11 more PRs aren't in yet because they conflict; TEAM_BUILD.md lists each and why.
+- The team build script copies files with Node, so it also works in Windows PowerShell.
+- The normal `npm run build` is unchanged and still uses Excalidraw 0.18.1 from npm.
+
 ## Testing (Dec 10, 2026)
 
 - Voice notes work in real Chrome, and the mic permission survives a Chrome restart.
