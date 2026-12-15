@@ -120,7 +120,8 @@ function App() {
   const [agentStatus, setAgentStatus] = useState("");
   const [agentBusy, setAgentBusy] = useState(false);
   const [plan, setPlan] = useState<{ summary: string; actions: AgentAction[]; command: string } | null>(null);
-  const [withShot, setWithShot] = useState(true);
+  // Off by default, and turned off again after every command: each screenshot is a deliberate opt-in.
+  const [withShot, setWithShot] = useState(false);
   // What the backend says about the agent's brain, checked whenever agent mode is opened.
   const [brain, setBrain] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => {
@@ -232,6 +233,7 @@ function App() {
     try {
       setAgentStatus("Reading this page…");
       const snap: PageSnapshot = await readPage(chromeApi, page.tabId, page.url, withShot);
+      setWithShot(false); // not remembered between commands
       setAgentStatus(snap.screenshot ? "Thinking (with a screenshot)…" : "Thinking…");
       const out = await backendJson("/agent", { method: "POST", body: JSON.stringify({ command: cmd, page: snap.page, screenshot: snap.screenshot }) });
       const note = snap.note ? ` ${snap.note}` : "";
@@ -273,7 +275,7 @@ function App() {
   };
   const describe = (a: AgentAction) =>
     a.type === "note" ? `${a.intent[0].toUpperCase() + a.intent.slice(1)}: ${a.text}`
-    : `${a.kind === "bar" ? "Bar" : a.kind === "line" ? "Line" : "Scatter"} chart${a.title ? ` "${a.title}"` : ""}: ${a.points.length} ${a.kind === "bar" ? "bars" : "points"}${a.xLabel || a.yLabel ? ` (${a.xLabel || "x"} vs ${a.yLabel || "y"})` : ""}`;
+    : `${a.kind === "bar" ? "Bar" : a.kind === "line" ? "Line" : "Scatter"} chart${a.title ? ` "${a.title}"` : ""}: ${a.points.length} ${a.kind === "bar" ? "bars" : "points"}${a.xLabel || a.yLabel ? ` (${a.xLabel || "x"} vs ${a.yLabel || "y"})` : ""}. Values: ${a.points.map((p) => `${p.x}: ${p.y}`).join(", ")}`;
   (window as any).__notes = { addNote, api: () => api.current, page: () => page, speech: "webkitSpeechRecognition" in window || "SpeechRecognition" in window };
 
   const openPermission = () => chromeApi?.tabs?.create({ url: chromeApi.runtime.getURL("permission.html") });
@@ -304,7 +306,7 @@ function App() {
     </div>
     {intent === "agent" && (<div data-testid="agent" style={{ padding: "0 6px 6px" }}>
       {brain && <div data-testid="agent-brain" style={{ color: brain.ok ? "#2b8a3e" : "#c92a2a", marginBottom: 4 }}>{brain.text}</div>}
-      <label style={{ color: "#555" }}><input type="checkbox" checked={withShot} onChange={(e) => setWithShot(e.target.checked)} /> Include a screenshot of the visible page</label>
+      <label style={{ color: "#555" }}><input type="checkbox" checked={withShot} onChange={(e) => setWithShot(e.target.checked)} /> Send a screenshot of this page to Claude (Anthropic)</label>
       <div data-testid="agent-status" style={{ color: "#555", marginTop: 4 }}>{agentStatus || "Hold to talk and say a command, or type one and click Ask. The agent reads this page only when you ask, and shows its plan before adding anything."}</div>
       {plan && (<div data-testid="agent-plan" style={{ marginTop: 6, padding: 6, border: "1px solid #b2f2bb", background: "#ebfbee" }}>
         <div style={{ marginBottom: 4 }}>{plan.summary}</div>

@@ -33,7 +33,11 @@ A small local server for the extension's **voice agent** (`POST /agent`). It sen
 node test.mjs
 ```
 
-The tests run the real server against a fake Claude, so they use no key or credit (15 tests). They cover the request (page text, tables and screenshot), dropping malformed or unknown tool calls, Claude being busy or out of credit, the daily cap, and a bad or missing key.
+The tests run the real server against a fake Claude, so they use no key or credit (25 tests). They cover the access checks (wrong or missing origin, wrong host, non-JSON body, a pinned `EXTENSION_ID`), the request (page text, tables and screenshot), an adversarial page, dropping malformed or unknown tool calls, Claude being busy or out of credit, the daily cap (including surviving a restart), and a bad or missing key.
+
+## Who can call it
+
+The backend listens on 127.0.0.1 only. Before doing any work it checks that the Host header is `127.0.0.1:<port>` or `localhost:<port>`, that the Origin is your extension, and that `POST /agent` sends JSON; otherwise it answers 403 or 415. Set `EXTENSION_ID` in `.env` to your extension's ID from `chrome://extensions`. If you leave it empty, any `chrome-extension://` origin is accepted and the backend prints a reminder.
 
 ## How the agent stays safe
 

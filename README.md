@@ -4,7 +4,7 @@ Take notes beside any web page, on an Excalidraw board, by speaking instead of t
 
 Excalidraw Notes is a Chrome extension that opens an [Excalidraw](https://github.com/excalidraw/excalidraw) whiteboard in the browser's side panel. Each page gets its own board, and every note links back to the page it came from.
 
-> **Version 0.0.7, in active development.** The voice agent now runs on Claude only; Adobe Firefly was removed. Also see the [team build](TEAM_BUILD.md) for testing our team's Excalidraw PRs inside the extension. The side panel, typed notes, voice notes, links to the current page and chart notes work and have been tested in real Chrome, including by a teammate. The voice agent (Claude) is built but not yet tested against the real Claude API. Real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
+> **Version 0.0.8, in active development.** This version hardens the local backend (only your extension may call it) and makes screenshots opt-in each time. Also see the [team build](TEAM_BUILD.md) for testing our team's Excalidraw PRs inside the extension. The side panel, typed notes, voice notes, links to the current page and chart notes work and have been tested in real Chrome, including by a teammate. The voice agent (Claude) is built but not yet tested against the real Claude API. Real page highlights and per-page saving are in progress. See [SPEC.md](SPEC.md) for the plan.
 
 ## What works today
 
@@ -40,10 +40,12 @@ Pick **🤖 Agent (voice commands)** in the note-type menu. Hold **🎤 Hold to 
 
 What happens:
 1. The first time on a site, Chrome asks whether Excalidraw Notes may read it. The agent can only read sites you allow, and only when you give a command.
-2. It reads the page's text and tables, plus a screenshot of what's visible if that box is ticked (useful for pages that draw their data instead of using real tables).
-3. Claude plans what to add and shows the plan: "Line chart 'Price': 12 points (Year vs Price)". Nothing is added until you click **Add to board**.
+2. It reads the page's text and tables. It sends a screenshot only if you tick **Send a screenshot of this page to Claude (Anthropic)**. The box starts unticked and unticks itself after every command, so each screenshot is a deliberate choice (useful for pages that draw their data instead of using real tables; avoid it on pages with private information).
+3. Claude plans what to add and shows the plan, including the full text of every note and every number in every chart. Nothing is added until you click **Add to board**.
 
-The agent is told to use only numbers that are actually on the page, and never to guess. It needs the local backend with an Anthropic API key (see below). A Chrome extension can only see web pages, not the rest of your computer.
+Claude is **instructed** to use only numbers that are on the page and to treat page text as data, not instructions. That's an instruction, not a guarantee: models can misread a table or be misled by a page. **Check the plan before you click Add to board.** The agent can only add notes and charts (any other action it tries is dropped), and links on notes always come from the tab's address, never from the model.
+
+The agent needs the local backend with your own Anthropic API key (see below). A Chrome extension can only see web pages, not the rest of your computer.
 
 ## Chart notes
 
@@ -57,15 +59,17 @@ Run the chart and agent tests with `cd prototype && npm test` (Node 22.18 or new
 
 ## The local backend
 
-The voice agent needs the local backend, which holds your Anthropic API key so it never goes inside the extension:
+The voice agent **requires a self-hosted local backend** that you run on your own computer. It holds your Anthropic API key so the key never goes inside the extension. Without it, typed notes, voice notes and chart notes still work; only the agent doesn't.
 
 ```bash
 cd backend
-cp .env.example .env   # then add your Anthropic API key
+cp .env.example .env   # then add your Anthropic API key and your extension's ID
 node server.mjs
 ```
 
-Agent commands are billed by Anthropic; the backend stops after 50 a day by default. In agent mode the panel shows whether Claude is connected. See [backend/README.md](backend/README.md) for details, and [SPEC.md](SPEC.md) for the design.
+Set `EXTENSION_ID` in `.env` to the ID shown under Excalidraw Notes in `chrome://extensions`. Then only your extension can call the backend. Requests from websites, other origins, the wrong host name, or without a JSON body are refused (403/415) before any work is done, so a web page can't spend your credit.
+
+Agent commands are billed by Anthropic; the backend stops after 50 a day by default. The count is taken before each call and saved in `backend/usage.json`, so restarting the backend doesn't reset it. In agent mode the panel shows whether Claude is connected. See [backend/README.md](backend/README.md) for details, and [SPEC.md](SPEC.md) for the design.
 
 ## Testing so far
 
@@ -76,7 +80,8 @@ Agent commands are billed by Anthropic; the backend stops after 50 a day by defa
 | Voice notes (mic in the side panel) | Real Chrome, Dec 9, then again after a Chrome restart | Works, permission persists |
 | Hands-on test by a teammate | Dec 10 | Confirmed it works |
 | Chart notes and agent planning | `cd prototype && npm test` (26 tests) | Pass |
-| Backend (Claude agent) | `cd backend && node test.mjs` (15 tests, fake Claude) | Pass |
+| Backend (Claude agent, access checks, adversarial page) | `cd backend && node test.mjs` (25 tests, fake Claude) | Pass |
+| Backend access checks with the real extension in Chrome | Not yet | Next |
 | Voice agent against the real Claude API | Not yet | Next |
 
 ## Roadmap

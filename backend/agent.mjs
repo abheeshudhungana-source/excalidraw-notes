@@ -60,6 +60,8 @@ export const TOOLS = [
 ];
 
 const clip = (s, n) => (typeof s === "string" ? s.slice(0, n) : "");
+// Plain text only: drops control characters (keeps line breaks and tabs) so nothing odd reaches the board.
+const plain = (s, n) => clip(s, n).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, "");
 
 // Checks the request from the extension and builds the message content for Claude.
 export function buildUserContent(body) {
@@ -111,7 +113,7 @@ export function parseReply(reply) {
 function toAction(name, input) {
   if (name === "add_note") {
     const intent = ["note", "sticky", "heading", "quote"].includes(input.type) ? input.type : null;
-    const text = clip(input.text, 2000).trim();
+    const text = plain(input.text, 2000).trim();
     return intent && text ? { type: "note", intent, text } : null;
   }
   if (name === "add_chart") {
@@ -121,8 +123,8 @@ function toAction(name, input) {
       p && Number.isFinite(p.y) && (kind === "bar" ? (typeof p.x === "string" || Number.isFinite(p.x)) : (Number.isFinite(p.x) || typeof p.x === "string")));
     if (points.length < (kind === "bar" ? 1 : 2)) return null;
     return {
-      type: "chart", kind, title: clip(input.title, 120), xLabel: clip(input.x_label, 60), yLabel: clip(input.y_label, 60),
-      points: points.map((p) => ({ x: typeof p.x === "string" ? clip(p.x, 60) : p.x, y: p.y })),
+      type: "chart", kind, title: plain(input.title, 120), xLabel: plain(input.x_label, 60), yLabel: plain(input.y_label, 60),
+      points: points.map((p) => ({ x: typeof p.x === "string" ? plain(p.x, 60) : p.x, y: p.y })),
     };
   }
   return null;
