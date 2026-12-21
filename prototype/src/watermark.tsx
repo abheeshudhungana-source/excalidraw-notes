@@ -17,8 +17,6 @@ const MIN_FONT_SIZE = 16;
 const FONT = "Excalifont, Xiaolai, Segoe UI Emoji, sans-serif";
 const COLORS = { light: "#6965db", dark: "#a8a5ff" };
 
-export const LINK_HOVER_TEXT = "Link exports to excalidraw.com";
-
 type LedSwitchProps = {
   isOn: boolean;
   onToggle: () => void;
@@ -55,26 +53,15 @@ function LedSwitch({ isOn, onToggle, label, tip, ariaLabel, testId, tipTestId }:
 }
 
 /**
- * WATERMARK turns the Excalidraw watermark on or off (board and exports).
- * LINK, shown while the watermark is on, turns the excalidraw.com link in exports on
- * or off: the clickable mark in SVGs, the linked image when pasting into docs and
- * email, and the link in the share caption. Screenshots and PNG files are plain
- * pictures, so they can't carry a clickable link.
+ * WATERMARK turns the Excalidraw watermark on or off (board and exports). The
+ * excalidraw.com link has its own LED switch, LINK, in Excalidraw's Export image dialog
+ * (team build), next to the other export settings.
  */
-export function WatermarkLedToggle({ isOn, onToggle, linkOn, onToggleLink }: {
-  isOn: boolean;
-  onToggle: () => void;
-  linkOn: boolean;
-  onToggleLink: () => void;
-}) {
+export function WatermarkLedToggle({ isOn, onToggle }: { isOn: boolean; onToggle: () => void }) {
   return (
     <div className="xn-led-panel">
       <LedSwitch isOn={isOn} onToggle={onToggle} label="WATERMARK" tip={WATERMARK_HOVER_TEXT}
         ariaLabel="Excalidraw watermark" testId="watermark-led-toggle" tipTestId="watermark-led-tip" />
-      {isOn && (
-        <LedSwitch isOn={linkOn} onToggle={onToggleLink} label="LINK" tip={LINK_HOVER_TEXT}
-          ariaLabel="excalidraw.com link in exports" testId="watermark-link-toggle" tipTestId="watermark-link-tip" />
-      )}
     </div>
   );
 }

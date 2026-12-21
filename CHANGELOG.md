@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.0.12 (Dec 21, 2026)
+
+- **The LINK switch moved into the export toolbar.** The retro LED LINK switch now sits in Excalidraw's Export image dialog, under "Give Excalidraw a nod", whenever the watermark is on, with "Exports link to excalidraw.com" under the preview while it's on. The top bar keeps only the WATERMARK LED. The dialog's switch sets the link for SVG exports, pasted images, the share caption and Cmd+C copies, and the panel remembers your choice. Needs the team build of Excalidraw (`center-led-toggle`).
+- Demo in a test Chromium at side-panel width: 14 of 14 checks (LED shows with the watermark on and hides with it off, SVG export and Cmd+C with LINK on and off, choice kept after reopening). Extension tests: 21 and 5 passing.
+
 ## v0.0.10 (Dec 21, 2026)
 
 - **Cmd+C carries the link.** While the watermark and LINK are on, copying shapes from the board with Cmd+C now includes the excalidraw.com link in what's copied (a `"source"` line at the top). Pasting back into Excalidraw still pastes the shapes. With LINK or the watermark off, no link is added. Needs the team build of Excalidraw (`center-led-toggle`).

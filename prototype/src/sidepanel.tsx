@@ -154,6 +154,7 @@ function App() {
   const [linkOn, setLinkOn] = useState(() => localStorage.getItem("xnotes-watermark-link") !== "off");
   const linkOnRef = useRef(linkOn);
   linkOnRef.current = linkOn;
+  const linkLastSeen = useRef<boolean | undefined>(undefined);
   // Sends the switches' settings to the board (export credit, Center style, link).
   const pushWatermark = () => {
     const a = api.current; if (!a) return;
@@ -181,8 +182,17 @@ function App() {
       }
       wmLastSeen.current = seen;
     }
-    // Only the LINK switch sets the link, so the board should always match it.
-    if (wmPushed.current && appState && appState.exportAttributionLink !== linkOnRef.current) repush = true;
+    // Same for the link: follow the export dialog's LINK switch (remembered across visits), but
+    // re-send ours if the board reset it while loading.
+    const seenLink = appState?.exportAttributionLink;
+    if (typeof seenLink === "boolean") {
+      if (wmPushed.current && linkLastSeen.current === undefined && seenLink !== linkOnRef.current) {
+        repush = true;
+      } else if (wmPushed.current && linkLastSeen.current !== undefined && seenLink !== linkLastSeen.current && seenLink !== linkOnRef.current) {
+        setLinkOn(seenLink);
+      }
+      linkLastSeen.current = seenLink;
+    }
     if (repush) setTimeout(pushWatermark, 0);
     const live = elements.filter((e: any) => !e.isDeleted);
     const bounds = live.length ? (getCommonBounds(live) as [number, number, number, number]) : null;
@@ -335,8 +345,7 @@ function App() {
       <div data-testid="page" title={page?.url} style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         Notes for: <b data-testid="page-title">{page ? page.title : "open a web page"}</b>
       </div>
-      <WatermarkLedToggle isOn={wmOn} onToggle={() => setWmOn((v) => !v)}
-        linkOn={linkOn} onToggleLink={() => setLinkOn((v) => !v)} />
+      <WatermarkLedToggle isOn={wmOn} onToggle={() => setWmOn((v) => !v)} />
     </div>
     <div style={{ display: "flex", gap: 6, padding: 6 }}>
       <select data-testid="intent" value={intent} onChange={(e) => setIntent(e.target.value as Intent)}>
