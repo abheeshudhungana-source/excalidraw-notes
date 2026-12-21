@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.0.8 (Dec 21, 2026)
+
+- **Excalidraw watermark with a retro LED switch**, from the team's watermark work for our client (branch `center-led-toggle` on abheeshudhungana-source/excalidraw). The switch sits in the side panel's top bar: green ON or red OFF, "Help us stay free" on hover, and an "↗ excalidraw.com" link while it's on. It starts on and remembers your choice.
+- **On the board:** while the switch is on, a faint "Excalidraw" sits across the middle of the drawing, sized and placed like the export's Center watermark. It follows scroll and zoom, and clicks pass through it.
+- **In exports (team build):** the switch drives Excalidraw's export credit (Center style, Medium), so PNG, SVG and copy to clipboard carry the same watermark. Turning the credit off in the export dialog turns the LED off too. The npm build (Excalidraw 0.18.1) has no export credit, so there only the board shows the watermark.
+- Checked in a test Chromium with the built extension loaded: 15 of 15 checks (switch, hover text, link, board watermark on and off, export preview on and off, choice remembered). Extension tests: 5 of 5.
+
 ## v0.0.7 (Dec 14, 2026)
 
 - **Firefly removed.** The voice agent runs on Claude only. The Illustrate note type, the Firefly image picker, the agent's `illustrate` tool and the backend's `/illustrate` routes and Firefly credentials are gone. Asked for a picture, the agent now says it can't make images and offers a note or chart.

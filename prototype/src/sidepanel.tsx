@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Excalidraw, convertToExcalidrawElements, CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { Excalidraw, convertToExcalidrawElements, CaptureUpdateAction, getCommonBounds } from "@excalidraw/excalidraw";
+import { WatermarkLedToggle, BoardWatermark, WATERMARK_INTENSITY, type BoardView } from "./watermark";
 import "@excalidraw/excalidraw/index.css";
 import { parseTable, chartSkeletons, toTableText, type ChartData, type ChartKind } from "./chart";
 import { readPage, toTableTextFromPoints, type AgentAction, type PageSnapshot } from "./agent";
@@ -140,6 +141,37 @@ function App() {
   const [editMsg, setEditMsg] = useState("");
   const lastSel = useRef<string | null>(null);
 
+  // Excalidraw watermark (retro LED switch): on by default, remembered between sessions.
+  // It drives the export credit setting too, so exported and copied images carry the same
+  // Center "Excalidraw" watermark the board shows.
+  const [apiReady, setApiReady] = useState(false);
+  const [wmOn, setWmOn] = useState(() => localStorage.getItem("xnotes-watermark") !== "off");
+  const wmOnRef = useRef(wmOn);
+  wmOnRef.current = wmOn;
+  const wmPushed = useRef(false);
+  const wmLastSeen = useRef<boolean | undefined>(undefined);
+  const [wmView, setWmView] = useState<BoardView | null>(null);
+  useEffect(() => {
+    localStorage.setItem("xnotes-watermark", wmOn ? "on" : "off");
+    const a = api.current; if (!a || !apiReady) return;
+    a.updateScene({ appState: { exportWithAttribution: wmOn, exportWatermarkStyle: "center", exportWatermarkIntensity: WATERMARK_INTENSITY } });
+    wmPushed.current = true;
+  }, [wmOn, apiReady]);
+  const updateWatermarkView = (elements: readonly any[], appState: any) => {
+    // Follow the export dialog's credit switch: only a real change of the board's setting
+    // (not an older value reported while ours is being applied) moves the LED.
+    const seen = appState?.exportWithAttribution;
+    if (typeof seen === "boolean") {
+      if (wmPushed.current && wmLastSeen.current !== undefined && seen !== wmLastSeen.current && seen !== wmOnRef.current) setWmOn(seen);
+      wmLastSeen.current = seen;
+    }
+    const live = elements.filter((e: any) => !e.isDeleted);
+    const bounds = live.length ? (getCommonBounds(live) as [number, number, number, number]) : null;
+    const next: BoardView = { scrollX: appState.scrollX, scrollY: appState.scrollY, zoom: appState.zoom?.value ?? 1, theme: appState.theme, bounds };
+    setWmView((prev) => prev && prev.scrollX === next.scrollX && prev.scrollY === next.scrollY && prev.zoom === next.zoom && prev.theme === next.theme
+      && (prev.bounds?.join() ?? "") === (next.bounds?.join() ?? "") ? prev : next);
+  };
+
   const addNote = (t: string, it: Intent) => {
     const a = api.current; if (!a || !t.trim()) return;
     const source = page ?? { url: "", title: "(unknown page)" };
@@ -190,6 +222,7 @@ function App() {
 
   // Excalidraw calls this on every change, so only react when the selected chart changes.
   const onBoardChange = (elements: readonly any[], appState: any) => {
+    updateWatermarkView(elements, appState);
     const ids = Object.keys(appState?.selectedElementIds || {});
     const hit = ids.length ? elements.find((e: any) => ids.includes(e.id) && !e.isDeleted && e.customData?.intent === "chart") : null;
     const id: string | null = hit ? hit.customData.chartId : null;
@@ -279,8 +312,11 @@ function App() {
   const openPermission = () => chromeApi?.tabs?.create({ url: chromeApi.runtime.getURL("permission.html") });
 
   return (<div style={{ height: "100%", display: "flex", flexDirection: "column", font: "13px system-ui, sans-serif" }}>
-    <div data-testid="page" title={page?.url} style={{ padding: "6px 8px", background: "#f1f3f5", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-      Notes for: <b data-testid="page-title">{page ? page.title : "open a web page"}</b>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 8px", background: "#f1f3f5" }}>
+      <div data-testid="page" title={page?.url} style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        Notes for: <b data-testid="page-title">{page ? page.title : "open a web page"}</b>
+      </div>
+      <WatermarkLedToggle isOn={wmOn} onToggle={() => setWmOn((v) => !v)} />
     </div>
     <div style={{ display: "flex", gap: 6, padding: 6 }}>
       <select data-testid="intent" value={intent} onChange={(e) => setIntent(e.target.value as Intent)}>
@@ -331,12 +367,13 @@ function App() {
         <span style={{ flex: 1, color: "#555" }}>{editMsg}</span>
       </div>
     </div>)}
-    <div style={{ flex: 1 }}><Excalidraw
+    <div style={{ flex: 1, position: "relative", overflow: "hidden" }}><Excalidraw
       // Excalidraw 0.18 (npm) passes the board's API to excalidrawAPI; newer Excalidraw (the team build,
       // from upstream master) renamed it onExcalidrawAPI. Passing both works with either version.
-      excalidrawAPI={(a: any) => (api.current = a)}
-      {...({ onExcalidrawAPI: (a: any) => { if (a) api.current = a; } } as any)}
-      onChange={onBoardChange} /></div>
+      excalidrawAPI={(a: any) => { api.current = a; if (a) setApiReady(true); }}
+      {...({ onExcalidrawAPI: (a: any) => { if (a) { api.current = a; setApiReady(true); } } } as any)}
+      onChange={onBoardChange} />
+      {wmOn && <BoardWatermark view={wmView} />}</div>
   </div>);
 }
 createRoot(document.getElementById("root")!).render(<App />);

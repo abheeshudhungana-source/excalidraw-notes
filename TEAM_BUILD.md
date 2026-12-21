@@ -1,5 +1,7 @@
 # Team build (v0.0.6): test the team's Excalidraw fixes inside Excalidraw Notes
 
+> **v0.0.8, watermark demo:** to get the watermark in exports, build Excalidraw from the `center-led-toggle` branch (abheeshudhungana-source/excalidraw) instead of `team-integration`, then run `npm run build:team`. The LED switch and the board watermark work in any build; the watermark in exported and copied images needs that branch.
+
 Normally the extension uses Excalidraw's published npm package (0.18.1). The team build swaps that for Excalidraw built from **`team-integration`**, a branch on [abheeshudhungana-source/excalidraw](https://github.com/abheeshudhungana-source/excalidraw/tree/team-integration) that merges our team's open PRs onto Excalidraw's latest `master` (3eeb602, Dec 14). The normal `npm run build` is unchanged.
 
 ## What's in `team-integration`
