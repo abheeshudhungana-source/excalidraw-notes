@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.0.16 (Dec 21, 2026)
+- The excalidraw.com link works even with the watermark off: copied images paste as linked pictures, Cmd+C carries the link, and SVG and PNG files carry a hidden "Made with Excalidraw" note. The LINK switch stays in the Export dialog while the watermark is off.
+
 ## v0.0.15 (Dec 21, 2026)
 - The style drop-down only shows while the WATERMARK LED is on; the chosen style is kept for when it's turned back on.
 
