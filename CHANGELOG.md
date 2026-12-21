@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.0.10 (Dec 21, 2026)
+
+- **Cmd+C carries the link.** While the watermark and LINK are on, copying shapes from the board with Cmd+C now includes the excalidraw.com link in what's copied (a `"source"` line at the top). Pasting back into Excalidraw still pastes the shapes. With LINK or the watermark off, no link is added. Needs the team build of Excalidraw (`center-led-toggle`).
+- **Fix: the switches now take effect as soon as the panel opens.** Excalidraw reset the export credit to off after it finished loading, so until you flipped a switch, exports and copies acted as if the watermark was off even though the LED showed ON. The panel now sends its settings again when that happens.
+- Demo in a test Chromium with the built extension: 8 of 8 checks (Cmd+C with the link on, off and with the watermark off, and pasting back). The v0.0.9 checks still pass (16 of 16). Extension tests: 21 and 5 passing.
+
 ## v0.0.9 (Dec 21, 2026)
 
 - **LINK switch.** The "↗ excalidraw.com" button is now a second LED switch, LINK, shown while the watermark is on (hover: "Link exports to excalidraw.com"). It turns the excalidraw.com link in exports on or off without removing the watermark: the clickable watermark in SVG exports and Copy as SVG, the linked image when pasting into docs and email, and the link in the share caption. It starts on and remembers your choice. Screenshots and PNG files are plain pictures, so they show the watermark but can't carry a clickable link. Needs the team build of Excalidraw (`center-led-toggle`), which gained an `exportAttributionLink` setting for this.

@@ -152,21 +152,38 @@ function App() {
   const wmLastSeen = useRef<boolean | undefined>(undefined);
   const [wmView, setWmView] = useState<BoardView | null>(null);
   const [linkOn, setLinkOn] = useState(() => localStorage.getItem("xnotes-watermark-link") !== "off");
+  const linkOnRef = useRef(linkOn);
+  linkOnRef.current = linkOn;
+  // Sends the switches' settings to the board (export credit, Center style, link).
+  const pushWatermark = () => {
+    const a = api.current; if (!a) return;
+    a.updateScene({ appState: { exportWithAttribution: wmOnRef.current, exportWatermarkStyle: "center", exportWatermarkIntensity: WATERMARK_INTENSITY, exportAttributionLink: linkOnRef.current } });
+    wmPushed.current = true;
+  };
   useEffect(() => {
     localStorage.setItem("xnotes-watermark", wmOn ? "on" : "off");
     localStorage.setItem("xnotes-watermark-link", linkOn ? "on" : "off");
-    const a = api.current; if (!a || !apiReady) return;
-    a.updateScene({ appState: { exportWithAttribution: wmOn, exportWatermarkStyle: "center", exportWatermarkIntensity: WATERMARK_INTENSITY, exportAttributionLink: linkOn } });
-    wmPushed.current = true;
+    if (!api.current || !apiReady) return;
+    pushWatermark();
   }, [wmOn, linkOn, apiReady]);
   const updateWatermarkView = (elements: readonly any[], appState: any) => {
     // Follow the export dialog's credit switch: only a real change of the board's setting
     // (not an older value reported while ours is being applied) moves the LED.
     const seen = appState?.exportWithAttribution;
+    let repush = false;
     if (typeof seen === "boolean") {
-      if (wmPushed.current && wmLastSeen.current !== undefined && seen !== wmLastSeen.current && seen !== wmOnRef.current) setWmOn(seen);
+      if (wmPushed.current && wmLastSeen.current === undefined && seen !== wmOnRef.current) {
+        // The board finished loading after our first push and reset the setting:
+        // send ours again instead of following it.
+        repush = true;
+      } else if (wmPushed.current && wmLastSeen.current !== undefined && seen !== wmLastSeen.current && seen !== wmOnRef.current) {
+        setWmOn(seen);
+      }
       wmLastSeen.current = seen;
     }
+    // Only the LINK switch sets the link, so the board should always match it.
+    if (wmPushed.current && appState && appState.exportAttributionLink !== linkOnRef.current) repush = true;
+    if (repush) setTimeout(pushWatermark, 0);
     const live = elements.filter((e: any) => !e.isDeleted);
     const bounds = live.length ? (getCommonBounds(live) as [number, number, number, number]) : null;
     const next: BoardView = { scrollX: appState.scrollX, scrollY: appState.scrollY, zoom: appState.zoom?.value ?? 1, theme: appState.theme, bounds };
