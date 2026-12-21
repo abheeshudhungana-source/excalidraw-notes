@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.0.13 (Dec 21, 2026)
+- Per-shape watermarks: while the WATERMARK LED is on, every rectangle, diamond, ellipse and image carries its own faint "Excalidraw", on the board and in exports. Replaces the big background watermark.
+- Each shape has its own WATERMARK LED in its style panel (under Opacity) to turn its mark off.
+- Needs Excalidraw `center-led-toggle` with the "shapes" style.
+
 ## v0.0.12 (Dec 21, 2026)
 
 - **The LINK switch moved into the export toolbar.** The retro LED LINK switch now sits in Excalidraw's Export image dialog, under "Give Excalidraw a nod", whenever the watermark is on, with "Exports link to excalidraw.com" under the preview while it's on. The top bar keeps only the WATERMARK LED. The dialog's switch sets the link for SVG exports, pasted images, the share caption and Cmd+C copies, and the panel remembers your choice. Needs the team build of Excalidraw (`center-led-toggle`).

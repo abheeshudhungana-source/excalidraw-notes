@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Excalidraw, convertToExcalidrawElements, CaptureUpdateAction, getCommonBounds } from "@excalidraw/excalidraw";
-import { WatermarkLedToggle, BoardWatermark, WATERMARK_INTENSITY, type BoardView } from "./watermark";
+import { WatermarkLedToggle, WATERMARK_INTENSITY, type BoardView } from "./watermark";
 import "@excalidraw/excalidraw/index.css";
 import { parseTable, chartSkeletons, toTableText, type ChartData, type ChartKind } from "./chart";
 import { readPage, toTableTextFromPoints, type AgentAction, type PageSnapshot } from "./agent";
@@ -155,10 +155,11 @@ function App() {
   const linkOnRef = useRef(linkOn);
   linkOnRef.current = linkOn;
   const linkLastSeen = useRef<boolean | undefined>(undefined);
-  // Sends the switches' settings to the board (export credit, Center style, link).
+  const styleRepushed = useRef(false);
+  // Sends the switches' settings to the board (export credit, per-shape style, link).
   const pushWatermark = () => {
     const a = api.current; if (!a) return;
-    a.updateScene({ appState: { exportWithAttribution: wmOnRef.current, exportWatermarkStyle: "center", exportWatermarkIntensity: WATERMARK_INTENSITY, exportAttributionLink: linkOnRef.current } });
+    a.updateScene({ appState: { exportWithAttribution: wmOnRef.current, exportWatermarkStyle: "shapes", exportWatermarkIntensity: WATERMARK_INTENSITY, exportAttributionLink: linkOnRef.current } });
     wmPushed.current = true;
   };
   useEffect(() => {
@@ -192,6 +193,11 @@ function App() {
         setLinkOn(seenLink);
       }
       linkLastSeen.current = seenLink;
+    }
+    // The board keeps the style from its last visit; make sure it is the per-shape style.
+    if (wmPushed.current && wmLastSeen.current !== undefined && appState?.exportWatermarkStyle !== "shapes" && wmOnRef.current && !styleRepushed.current) {
+      styleRepushed.current = true;
+      repush = true;
     }
     if (repush) setTimeout(pushWatermark, 0);
     const live = elements.filter((e: any) => !e.isDeleted);
@@ -402,7 +408,7 @@ function App() {
       excalidrawAPI={(a: any) => { api.current = a; if (a) setApiReady(true); }}
       {...({ onExcalidrawAPI: (a: any) => { if (a) { api.current = a; setApiReady(true); } } } as any)}
       onChange={onBoardChange} />
-      {wmOn && <BoardWatermark view={wmView} />}</div>
+</div>
   </div>);
 }
 createRoot(document.getElementById("root")!).render(<App />);
