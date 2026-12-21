@@ -7,7 +7,7 @@ import "./watermark.css";
 // export dialog's credit switch).
 
 export const WATERMARK_HOVER_TEXT = "Help us stay free";
-export const WATERMARK_TEXT = "Excalidraw";
+export const WATERMARK_TEXT = "MADE WITH EXCALIDRAW";
 
 // Same strength the export uses for the Center watermark at "medium" (team build).
 export const WATERMARK_INTENSITY = "medium";

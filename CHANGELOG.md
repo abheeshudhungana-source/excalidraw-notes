@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.0.17 (Dec 21, 2026)
+- Watermark text now reads MADE WITH EXCALIDRAW (client's wording, all caps), on the board, in each shape and in exports.
+
 ## v0.0.16 (Dec 21, 2026)
 - The excalidraw.com link works even with the watermark off: copied images paste as linked pictures, Cmd+C carries the link, and SVG and PNG files carry a hidden "Made with Excalidraw" note. The LINK switch stays in the Export dialog while the watermark is off.
 

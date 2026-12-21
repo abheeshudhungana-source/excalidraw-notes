@@ -1,4 +1,4 @@
-{ "name": "xnotes-spike", "version": "0.0.16", "private": true, "type": "module",
+{ "name": "xnotes-spike", "version": "0.0.17", "private": true, "type": "module",
   "scripts": { "build:team": "node scripts/build-team.mjs", "test": "node test/chart.test.mjs && node test/agent.test.mjs", "build": "vite build && rm -rf dist/fonts && cp -R node_modules/@excalidraw/excalidraw/dist/prod/fonts dist/fonts && node -e \"require('fs').writeFileSync('dist/build-id.txt', String(Date.now()))\"" },
   "dependencies": { "@excalidraw/excalidraw": "0.18.1", "react": "19.1.0", "react-dom": "19.1.0" },
   "devDependencies": { "vite": "6.3.5", "@vitejs/plugin-react": "4.5.0" } }
