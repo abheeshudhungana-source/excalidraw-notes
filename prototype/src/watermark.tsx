@@ -110,7 +110,7 @@ export function WatermarkLedToggle({ isOn, onToggle, style, onStyleChange }: {
 }) {
   return (
     <div className="xn-led-panel">
-      <WatermarkStyleMenu value={style} onChange={onStyleChange} />
+      {isOn && <WatermarkStyleMenu value={style} onChange={onStyleChange} />}
       <LedSwitch isOn={isOn} onToggle={onToggle} label="WATERMARK" tip={WATERMARK_HOVER_TEXT}
         ariaLabel="Excalidraw watermark" testId="watermark-led-toggle" tipTestId="watermark-led-tip" />
     </div>

@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.0.15 (Dec 21, 2026)
+- The style drop-down only shows while the WATERMARK LED is on; the chosen style is kept for when it's turned back on.
+
 ## v0.0.14 (Dec 21, 2026)
 - Watermark style drop-down next to the WATERMARK LED: **Single** puts a mark on each shape; **Board** puts one mark across the whole drawing, sized to its width and height. The choice is remembered and applies to the board and exports.
 
