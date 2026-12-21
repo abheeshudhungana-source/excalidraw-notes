@@ -151,12 +151,14 @@ function App() {
   const wmPushed = useRef(false);
   const wmLastSeen = useRef<boolean | undefined>(undefined);
   const [wmView, setWmView] = useState<BoardView | null>(null);
+  const [linkOn, setLinkOn] = useState(() => localStorage.getItem("xnotes-watermark-link") !== "off");
   useEffect(() => {
     localStorage.setItem("xnotes-watermark", wmOn ? "on" : "off");
+    localStorage.setItem("xnotes-watermark-link", linkOn ? "on" : "off");
     const a = api.current; if (!a || !apiReady) return;
-    a.updateScene({ appState: { exportWithAttribution: wmOn, exportWatermarkStyle: "center", exportWatermarkIntensity: WATERMARK_INTENSITY } });
+    a.updateScene({ appState: { exportWithAttribution: wmOn, exportWatermarkStyle: "center", exportWatermarkIntensity: WATERMARK_INTENSITY, exportAttributionLink: linkOn } });
     wmPushed.current = true;
-  }, [wmOn, apiReady]);
+  }, [wmOn, linkOn, apiReady]);
   const updateWatermarkView = (elements: readonly any[], appState: any) => {
     // Follow the export dialog's credit switch: only a real change of the board's setting
     // (not an older value reported while ours is being applied) moves the LED.
@@ -316,7 +318,8 @@ function App() {
       <div data-testid="page" title={page?.url} style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         Notes for: <b data-testid="page-title">{page ? page.title : "open a web page"}</b>
       </div>
-      <WatermarkLedToggle isOn={wmOn} onToggle={() => setWmOn((v) => !v)} />
+      <WatermarkLedToggle isOn={wmOn} onToggle={() => setWmOn((v) => !v)}
+        linkOn={linkOn} onToggleLink={() => setLinkOn((v) => !v)} />
     </div>
     <div style={{ display: "flex", gap: 6, padding: 6 }}>
       <select data-testid="intent" value={intent} onChange={(e) => setIntent(e.target.value as Intent)}>

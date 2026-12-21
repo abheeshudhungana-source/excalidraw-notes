@@ -7,7 +7,6 @@ import "./watermark.css";
 // export dialog's credit switch).
 
 export const WATERMARK_HOVER_TEXT = "Help us stay free";
-export const WATERMARK_LINK_URL = "https://excalidraw.com/";
 export const WATERMARK_TEXT = "Excalidraw";
 
 // Same strength the export uses for the Center watermark at "medium" (team build).
@@ -18,33 +17,63 @@ const MIN_FONT_SIZE = 16;
 const FONT = "Excalifont, Xiaolai, Segoe UI Emoji, sans-serif";
 const COLORS = { light: "#6965db", dark: "#a8a5ff" };
 
-export function WatermarkLedToggle({ isOn, onToggle }: { isOn: boolean; onToggle: () => void }) {
+export const LINK_HOVER_TEXT = "Link exports to excalidraw.com";
+
+type LedSwitchProps = {
+  isOn: boolean;
+  onToggle: () => void;
+  label: string;
+  tip: string;
+  ariaLabel: string;
+  testId: string;
+  tipTestId: string;
+};
+
+/** One retro LED switch with its own hover label. */
+function LedSwitch({ isOn, onToggle, label, tip, ariaLabel, testId, tipTestId }: LedSwitchProps) {
   return (
-    <div className="xn-led-panel">
-      <span className="xn-led-tipwrap">
+    <span className="xn-led-tipwrap">
       <button
         type="button"
         role="switch"
         aria-checked={isOn}
-        aria-label={`Excalidraw watermark ${isOn ? "on" : "off"}. ${WATERMARK_HOVER_TEXT}`}
-        aria-describedby="xn-led-tip"
-        data-testid="watermark-led-toggle"
+        aria-label={`${ariaLabel} ${isOn ? "on" : "off"}. ${tip}`}
+        aria-describedby={tipTestId}
+        data-testid={testId}
         className={`xn-led-toggle ${isOn ? "xn-led-toggle--on" : "xn-led-toggle--off"}`}
         onClick={onToggle}
       >
         <span className="xn-led-toggle__led" aria-hidden="true" />
-        <span className="xn-led-toggle__label">WATERMARK</span>
+        <span className="xn-led-toggle__label">{label}</span>
         <span className="xn-led-toggle__state" aria-hidden="true">{isOn ? "ON" : "OFF"}</span>
       </button>
-      {/* Shown on hover and keyboard focus; the browser's own title tooltip is slow and
-          doesn't always appear in a side panel. */}
-      <span id="xn-led-tip" role="tooltip" className="xn-led-tip" data-testid="watermark-led-tip">{WATERMARK_HOVER_TEXT}</span>
-      </span>
+      {/* Shown only while the pointer is over the switch (or on keyboard focus); the
+          browser's own title tooltip is slow and doesn't always appear in a side panel. */}
+      <span id={tipTestId} role="tooltip" className="xn-led-tip" data-testid={tipTestId}>{tip}</span>
+    </span>
+  );
+}
+
+/**
+ * WATERMARK turns the Excalidraw watermark on or off (board and exports).
+ * LINK, shown while the watermark is on, turns the excalidraw.com link in exports on
+ * or off: the clickable mark in SVGs, the linked image when pasting into docs and
+ * email, and the link in the share caption. Screenshots and PNG files are plain
+ * pictures, so they can't carry a clickable link.
+ */
+export function WatermarkLedToggle({ isOn, onToggle, linkOn, onToggleLink }: {
+  isOn: boolean;
+  onToggle: () => void;
+  linkOn: boolean;
+  onToggleLink: () => void;
+}) {
+  return (
+    <div className="xn-led-panel">
+      <LedSwitch isOn={isOn} onToggle={onToggle} label="WATERMARK" tip={WATERMARK_HOVER_TEXT}
+        ariaLabel="Excalidraw watermark" testId="watermark-led-toggle" tipTestId="watermark-led-tip" />
       {isOn && (
-        <a className="xn-led-link" data-testid="watermark-led-link" href={WATERMARK_LINK_URL}
-          target="_blank" rel="noopener noreferrer" aria-label="Open excalidraw.com in a new tab">
-          <span aria-hidden="true">↗</span> excalidraw.com
-        </a>
+        <LedSwitch isOn={linkOn} onToggle={onToggleLink} label="LINK" tip={LINK_HOVER_TEXT}
+          ariaLabel="excalidraw.com link in exports" testId="watermark-link-toggle" tipTestId="watermark-link-tip" />
       )}
     </div>
   );

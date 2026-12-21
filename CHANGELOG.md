@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.0.9 (Dec 21, 2026)
+
+- **LINK switch.** The "↗ excalidraw.com" button is now a second LED switch, LINK, shown while the watermark is on (hover: "Link exports to excalidraw.com"). It turns the excalidraw.com link in exports on or off without removing the watermark: the clickable watermark in SVG exports and Copy as SVG, the linked image when pasting into docs and email, and the link in the share caption. It starts on and remembers your choice. Screenshots and PNG files are plain pictures, so they show the watermark but can't carry a clickable link. Needs the team build of Excalidraw (`center-led-toggle`), which gained an `exportAttributionLink` setting for this.
+- **Hover labels hide when the pointer leaves.** They used to stay up after a click, because they also showed while the switch had focus. Now they show on hover, or on keyboard focus only.
+- Checked in a test Chromium with the built extension loaded: 16 of 16 checks, including copying with the link on and off. Extension tests: 21 and 5 passing.
+
 ## v0.0.8 (Dec 21, 2026)
 
 - **Excalidraw watermark with a retro LED switch**, from the team's watermark work for our client (branch `center-led-toggle` on abheeshudhungana-source/excalidraw). The switch sits in the side panel's top bar: green ON or red OFF, "Help us stay free" on hover, and an "↗ excalidraw.com" link while it's on. It starts on and remembers your choice.

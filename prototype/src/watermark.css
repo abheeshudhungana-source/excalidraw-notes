@@ -1,7 +1,7 @@
 /* Retro LED-panel switch for the Excalidraw watermark (from the team's center-led-toggle work). */
 .xn-led-panel { display: inline-flex; flex-direction: row-reverse; align-items: center; gap: 6px; flex-shrink: 0; }
 
-.xn-led-toggle, .xn-led-link {
+.xn-led-toggle {
   display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px;
   border: 2px solid #3a3a3a; border-radius: 8px;
   background: linear-gradient(180deg, #2b2b2b 0%, #161616 100%);
@@ -9,8 +9,8 @@
   font: 700 11px "Courier New", Courier, monospace; letter-spacing: 0.12em; white-space: nowrap; user-select: none;
 }
 .xn-led-toggle { cursor: pointer; }
-.xn-led-toggle:hover, .xn-led-link:hover { border-color: #555; }
-.xn-led-toggle:focus-visible, .xn-led-link:focus-visible { outline: 2px solid #6965db; outline-offset: 2px; }
+.xn-led-toggle:hover { border-color: #555; }
+.xn-led-toggle:focus-visible { outline: 2px solid #6965db; outline-offset: 2px; }
 .xn-led-toggle:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7); }
 
 .xn-led-toggle__led { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; transition: background-color .15s ease, box-shadow .15s ease; }
@@ -22,10 +22,8 @@
 .xn-led-toggle--off .xn-led-toggle__led { background-color: #4a1414; box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.6); }
 .xn-led-toggle--off .xn-led-toggle__state { color: #7a2a2a; text-shadow: none; }
 
-.xn-led-link { color: #39ff6a; text-shadow: 0 0 6px rgba(57, 255, 106, 0.6); letter-spacing: 0.06em; text-decoration: none; gap: 4px; padding: 0 8px; }
-.xn-led-link:hover { text-decoration: underline; }
 
-/* "Help us stay free": shows right away on hover or focus, below the switch, right-aligned
+/* Hover labels: show only while the pointer is over the switch (or on keyboard focus, not after a click), below the switch, right-aligned
    so it stays inside the narrow side panel. */
 .xn-led-tipwrap { position: relative; display: inline-flex; }
 .xn-led-tip {
@@ -36,7 +34,7 @@
   opacity: 0; visibility: hidden; transform: translateY(-2px); transition: opacity .12s ease, transform .12s ease, visibility .12s;
 }
 .xn-led-tip::before { content: ""; position: absolute; bottom: 100%; right: 18px; border: 5px solid transparent; border-bottom-color: #1b1b1f; }
-.xn-led-tipwrap:hover .xn-led-tip, .xn-led-tipwrap:focus-within .xn-led-tip { opacity: 1; visibility: visible; transform: none; }
+.xn-led-tipwrap:hover .xn-led-tip, .xn-led-tipwrap:has(.xn-led-toggle:focus-visible) .xn-led-tip { opacity: 1; visibility: visible; transform: none; }
 
 /* The watermark on the board: same look as the export's Center style; never blocks drawing. */
 .xn-board-watermark { position: absolute; z-index: 1; transform: translateX(-50%); white-space: nowrap; pointer-events: none; user-select: none; }
