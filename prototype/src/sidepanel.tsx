@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Excalidraw, convertToExcalidrawElements, CaptureUpdateAction, getCommonBounds } from "@excalidraw/excalidraw";
-import { WatermarkLedToggle, WATERMARK_INTENSITY, type BoardView } from "./watermark";
+import { WatermarkLedToggle, BoardWatermark, WATERMARK_INTENSITY, EXCALIDRAW_STYLE, type BoardView, type WatermarkStyle } from "./watermark";
 import "@excalidraw/excalidraw/index.css";
 import { parseTable, chartSkeletons, toTableText, type ChartData, type ChartKind } from "./chart";
 import { readPage, toTableTextFromPoints, type AgentAction, type PageSnapshot } from "./agent";
@@ -156,18 +156,22 @@ function App() {
   linkOnRef.current = linkOn;
   const linkLastSeen = useRef<boolean | undefined>(undefined);
   const styleRepushed = useRef(false);
+  const [wmStyle, setWmStyle] = useState<WatermarkStyle>(() => (localStorage.getItem("xnotes-watermark-style") === "board" ? "board" : "single"));
+  const wmStyleRef = useRef(wmStyle);
+  wmStyleRef.current = wmStyle;
   // Sends the switches' settings to the board (export credit, per-shape style, link).
   const pushWatermark = () => {
     const a = api.current; if (!a) return;
-    a.updateScene({ appState: { exportWithAttribution: wmOnRef.current, exportWatermarkStyle: "shapes", exportWatermarkIntensity: WATERMARK_INTENSITY, exportAttributionLink: linkOnRef.current } });
+    a.updateScene({ appState: { exportWithAttribution: wmOnRef.current, exportWatermarkStyle: EXCALIDRAW_STYLE[wmStyleRef.current], exportWatermarkIntensity: WATERMARK_INTENSITY, exportAttributionLink: linkOnRef.current } });
     wmPushed.current = true;
   };
   useEffect(() => {
     localStorage.setItem("xnotes-watermark", wmOn ? "on" : "off");
     localStorage.setItem("xnotes-watermark-link", linkOn ? "on" : "off");
+    localStorage.setItem("xnotes-watermark-style", wmStyle);
     if (!api.current || !apiReady) return;
     pushWatermark();
-  }, [wmOn, linkOn, apiReady]);
+  }, [wmOn, linkOn, wmStyle, apiReady]);
   const updateWatermarkView = (elements: readonly any[], appState: any) => {
     // Follow the export dialog's credit switch: only a real change of the board's setting
     // (not an older value reported while ours is being applied) moves the LED.
@@ -195,7 +199,7 @@ function App() {
       linkLastSeen.current = seenLink;
     }
     // The board keeps the style from its last visit; make sure it is the per-shape style.
-    if (wmPushed.current && wmLastSeen.current !== undefined && appState?.exportWatermarkStyle !== "shapes" && wmOnRef.current && !styleRepushed.current) {
+    if (wmPushed.current && wmLastSeen.current !== undefined && appState?.exportWatermarkStyle !== EXCALIDRAW_STYLE[wmStyleRef.current] && wmOnRef.current && !styleRepushed.current) {
       styleRepushed.current = true;
       repush = true;
     }
@@ -351,7 +355,7 @@ function App() {
       <div data-testid="page" title={page?.url} style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         Notes for: <b data-testid="page-title">{page ? page.title : "open a web page"}</b>
       </div>
-      <WatermarkLedToggle isOn={wmOn} onToggle={() => setWmOn((v) => !v)} />
+      <WatermarkLedToggle isOn={wmOn} onToggle={() => setWmOn((v) => !v)} style={wmStyle} onStyleChange={setWmStyle} />
     </div>
     <div style={{ display: "flex", gap: 6, padding: 6 }}>
       <select data-testid="intent" value={intent} onChange={(e) => setIntent(e.target.value as Intent)}>
@@ -408,7 +412,7 @@ function App() {
       excalidrawAPI={(a: any) => { api.current = a; if (a) setApiReady(true); }}
       {...({ onExcalidrawAPI: (a: any) => { if (a) { api.current = a; setApiReady(true); } } } as any)}
       onChange={onBoardChange} />
-</div>
+      {wmOn && wmStyle === "board" && <BoardWatermark view={wmView} />}</div>
   </div>);
 }
 createRoot(document.getElementById("root")!).render(<App />);

@@ -38,3 +38,23 @@
 
 /* The watermark on the board: same look as the export's Center style; never blocks drawing. */
 .xn-board-watermark { position: absolute; z-index: 1; transform: translateX(-50%); white-space: nowrap; pointer-events: none; user-select: none; }
+
+/* Style drop-down next to the LED: Single (a mark on each shape) or Board (one mark for the whole drawing). */
+.xn-style-wrap { position: relative; display: inline-flex; }
+.xn-style-button { gap: 6px; padding: 0 8px; }
+.xn-style-button__value { color: #39ff6a; text-shadow: 0 0 6px rgba(57, 255, 106, 0.6); min-width: 4.5em; }
+.xn-style-button__arrow { color: #bdbdbd; font-size: 12px; line-height: 1; }
+.xn-style-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 1001; display: flex; flex-direction: column; min-width: 210px;
+  padding: 4px; border: 2px solid #3a3a3a; border-radius: 8px; background: #161616; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.xn-style-menu__item {
+  display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; border: 0; border-radius: 5px; background: transparent;
+  color: #e6e6e6; text-align: left; cursor: pointer; font: 12px system-ui, sans-serif;
+}
+.xn-style-menu__item:hover, .xn-style-menu__item:focus-visible { background: #2b2b2b; outline: none; }
+.xn-style-menu__check { color: #7a7a7a; width: 1em; }
+.xn-style-menu__item--on .xn-style-menu__check { color: #39ff6a; text-shadow: 0 0 6px rgba(57, 255, 106, 0.8); }
+.xn-style-menu__text { display: flex; flex-direction: column; gap: 2px; }
+.xn-style-menu__text b { font: 700 11px "Courier New", Courier, monospace; letter-spacing: 0.12em; text-transform: uppercase; }
+.xn-style-menu__text small { color: #a0a0a0; font-size: 11px; }

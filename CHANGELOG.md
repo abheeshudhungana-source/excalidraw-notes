@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.0.14 (Dec 21, 2026)
+- Watermark style drop-down next to the WATERMARK LED: **Single** puts a mark on each shape; **Board** puts one mark across the whole drawing, sized to its width and height. The choice is remembered and applies to the board and exports.
+
 ## v0.0.13 (Dec 21, 2026)
 - Per-shape watermarks: while the WATERMARK LED is on, every rectangle, diamond, ellipse and image carries its own faint "Excalidraw", on the board and in exports. Replaces the big background watermark.
 - Each shape has its own WATERMARK LED in its style panel (under Opacity) to turn its mark off.

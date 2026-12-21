@@ -57,9 +57,60 @@ function LedSwitch({ isOn, onToggle, label, tip, ariaLabel, testId, tipTestId }:
  * excalidraw.com link has its own LED switch, LINK, in Excalidraw's Export image dialog
  * (team build), next to the other export settings.
  */
-export function WatermarkLedToggle({ isOn, onToggle }: { isOn: boolean; onToggle: () => void }) {
+export type WatermarkStyle = "single" | "board";
+
+/** Excalidraw's export style for each Notes style. */
+export const EXCALIDRAW_STYLE: Record<WatermarkStyle, "shapes" | "center"> = { single: "shapes", board: "center" };
+
+const STYLE_OPTIONS: { value: WatermarkStyle; label: string; hint: string }[] = [
+  { value: "single", label: "Single", hint: "A mark on each shape" },
+  { value: "board", label: "Board", hint: "One mark sized to the whole drawing" },
+];
+
+/** Drop-down arrow next to the LED that picks the watermark style. */
+function WatermarkStyleMenu({ value, onChange }: { value: WatermarkStyle; onChange: (v: WatermarkStyle) => void }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef<HTMLSpanElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", close, true); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const current = STYLE_OPTIONS.find((o) => o.value === value) ?? STYLE_OPTIONS[0];
+  return (
+    <span className="xn-style-wrap" ref={ref}>
+      <button type="button" className="xn-led-toggle xn-style-button" data-testid="watermark-style-button"
+        aria-haspopup="menu" aria-expanded={open} aria-label={`Watermark style: ${current.label}. Choose style`}
+        onClick={() => setOpen((v) => !v)}>
+        <span className="xn-led-toggle__state xn-style-button__value">{current.label.toUpperCase()}</span>
+        <span className="xn-style-button__arrow" aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <span role="menu" className="xn-style-menu" data-testid="watermark-style-menu">
+          {STYLE_OPTIONS.map((o) => (
+            <button key={o.value} type="button" role="menuitemradio" aria-checked={o.value === value}
+              data-testid={`watermark-style-${o.value}`}
+              className={`xn-style-menu__item ${o.value === value ? "xn-style-menu__item--on" : ""}`}
+              onClick={() => { onChange(o.value); setOpen(false); }}>
+              <span className="xn-style-menu__check" aria-hidden="true">{o.value === value ? "●" : "○"}</span>
+              <span className="xn-style-menu__text"><b>{o.label}</b><small>{o.hint}</small></span>
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function WatermarkLedToggle({ isOn, onToggle, style, onStyleChange }: {
+  isOn: boolean; onToggle: () => void; style: WatermarkStyle; onStyleChange: (v: WatermarkStyle) => void;
+}) {
   return (
     <div className="xn-led-panel">
+      <WatermarkStyleMenu value={style} onChange={onStyleChange} />
       <LedSwitch isOn={isOn} onToggle={onToggle} label="WATERMARK" tip={WATERMARK_HOVER_TEXT}
         ariaLabel="Excalidraw watermark" testId="watermark-led-toggle" tipTestId="watermark-led-tip" />
     </div>
