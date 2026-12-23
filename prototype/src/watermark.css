@@ -58,3 +58,6 @@
 .xn-style-menu__text { display: flex; flex-direction: column; gap: 2px; }
 .xn-style-menu__text b { font: 700 11px "Courier New", Courier, monospace; letter-spacing: 0.12em; text-transform: uppercase; }
 .xn-style-menu__text small { color: #a0a0a0; font-size: 11px; }
+
+/* bottom-right corner mark: positioned by its left edge, no centring */
+.xn-board-watermark--corner { transform: none; }

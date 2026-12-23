@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.0.18 (Dec 23, 2026)
+- One watermark, in the bottom-right corner: MADE WITH EXCALIDRAW, text only, on the board and in exports (the client's choice). If a shape is in that corner, the mark sits just below the drawing at the right edge. The Single/Board style menu is gone.
+
 ## v0.0.17 (Dec 21, 2026)
 - Watermark text now reads MADE WITH EXCALIDRAW (client's wording, all caps), on the board, in each shape and in exports.
 

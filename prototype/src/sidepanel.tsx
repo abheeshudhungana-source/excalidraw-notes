@@ -206,9 +206,11 @@ function App() {
     if (repush) setTimeout(pushWatermark, 0);
     const live = elements.filter((e: any) => !e.isDeleted);
     const bounds = live.length ? (getCommonBounds(live) as [number, number, number, number]) : null;
-    const next: BoardView = { scrollX: appState.scrollX, scrollY: appState.scrollY, zoom: appState.zoom?.value ?? 1, theme: appState.theme, bounds };
+    const obstacles = live.map((e: any) => getCommonBounds([e]) as [number, number, number, number]);
+    const next: BoardView = { scrollX: appState.scrollX, scrollY: appState.scrollY, zoom: appState.zoom?.value ?? 1, theme: appState.theme, bounds, obstacles };
     setWmView((prev) => prev && prev.scrollX === next.scrollX && prev.scrollY === next.scrollY && prev.zoom === next.zoom && prev.theme === next.theme
-      && (prev.bounds?.join() ?? "") === (next.bounds?.join() ?? "") ? prev : next);
+      && (prev.bounds?.join() ?? "") === (next.bounds?.join() ?? "")
+      && (prev.obstacles?.join("|") ?? "") === (next.obstacles?.join("|") ?? "") ? prev : next);
   };
 
   const addNote = (t: string, it: Intent) => {
@@ -412,7 +414,7 @@ function App() {
       excalidrawAPI={(a: any) => { api.current = a; if (a) setApiReady(true); }}
       {...({ onExcalidrawAPI: (a: any) => { if (a) { api.current = a; setApiReady(true); } } } as any)}
       onChange={onBoardChange} />
-      {wmOn && wmStyle === "board" && <BoardWatermark view={wmView} />}</div>
+      {wmOn && <BoardWatermark view={wmView} />}</div>
   </div>);
 }
 createRoot(document.getElementById("root")!).render(<App />);
