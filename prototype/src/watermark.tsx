@@ -9,10 +9,9 @@ import "./watermark.css";
 export const WATERMARK_HOVER_TEXT = "Help us stay free";
 export const WATERMARK_TEXT = "MADE WITH EXCALIDRAW";
 
-// Same strength the export uses for the Center watermark at "medium" (team build).
+// Watermark strength sent to the export (team build): "medium".
 export const WATERMARK_INTENSITY = "medium";
 const FONT = "Excalifont, Xiaolai, Segoe UI Emoji, sans-serif";
-const COLORS = { light: "#6965db", dark: "#a8a5ff" };
 
 type LedSwitchProps = {
   isOn: boolean;

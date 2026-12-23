@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.0.19 (Dec 23, 2026)
+- Removed the center watermark entirely (the client turned it down). The only watermark is MADE WITH EXCALIDRAW in the bottom-right corner.
+
 ## v0.0.18 (Dec 23, 2026)
 - One watermark, in the bottom-right corner: MADE WITH EXCALIDRAW, text only, on the board and in exports (the client's choice). If a shape is in that corner, the mark sits just below the drawing at the right edge. The Single/Board style menu is gone.
 
